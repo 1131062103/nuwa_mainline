@@ -216,3 +216,17 @@ SSH 约 30 秒，`systemd running`，0 失败单元，`fb0=msmdrmfb 1440x3200`�
 
 boot_b 原内容备份：`/tmp/nuwa-backup/boot_b-20261206-221054.img`
 （sha256 `33f279c7f82b2b4bcfa56dfea8a49143ebd3e9f3f237f8c3cdcdc46372fc09fd`）。
+
+## 2026-12-06 22:45 Type-C/充电状态
+
+在 UEFI 默认（msm + 组合 initramfs）下：
+
+```text
+qcom-battmgr-bat:  STATUS=Charging  CHARGE_TYPE=Fast  CURRENT_NOW=-846000
+qcom-battmgr-usb:  ONLINE=1         VOLTAGE_NOW=4719000  CURRENT_NOW=353000
+ucsi-source-psy:   ONLINE=1         VOLTAGE_NOW=5000000
+typec/ucsi/fsa4480 dmesg lines: 3（均为 boot 时 DT 依赖环 warning）
+```
+
+之前的 typec/power_supply 刷屏没有复现；`typec-mux@42` 与
+`pmic-glink/connector@0` 的依赖环由内核修复，留作后续 DT 清理。

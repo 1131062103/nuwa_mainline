@@ -70,6 +70,19 @@ case "$usb0" in
 	*) warn "usb0 address not found" ;;
 esac
 
+bat=$(remote 'cat /sys/class/power_supply/qcom-battmgr-bat/uevent 2>/dev/null || true')
+case "$bat" in
+	*POWER_SUPPLY_STATUS=Charging*) ok "battery charging" ;;
+	*POWER_SUPPLY_STATUS=Discharging*) warn "battery discharging" ;;
+	*) warn "battery status not found" ;;
+esac
+typec_logs=$(remote 'dmesg | grep -icE "typec|ucsi|fsa4480" || true')
+if [ "${typec_logs:-0}" -lt 20 ]; then
+	ok "typec log count ${typec_logs:-0}"
+else
+	warn "typec log count $typec_logs (possible event storm)"
+fi
+
 if [ "$fail" -ne 0 ]; then
 	echo "live check FAILED"
 	exit 1

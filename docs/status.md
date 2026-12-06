@@ -54,7 +54,10 @@
 6. **振动、NFC**：驱动未绑定。
 7. **相机**：CAMSS、CCI、sensor 驱动缺失。
 8. **Modem/GNSS**：不能通话、短信、移动数据、定位；这是最大的剩余工程。
-9. **Type-C/充电稳定性**：UCSI 重置超时、`fsa4480` 报错、PD/快充未验证。
+9. **Type-C/充电稳定性**：UEFI 默认（msm）下实测 `qcom-battmgr-bat`
+    Charging/Fast、约 846mA，`qcom-battmgr-usb` online，typec 日志只有
+    boot 时的 DT 依赖环 warning（内核已 fixed），没有此前的刷屏循环；
+    不同充电器/PD 协商仍需更多实测。
 10. **B 槽重试计数**：已由 `nuwa-boot-success`（`qbootctl -m b`）在每次启动后
     标记成功，ABL 不再扣减 `slot-retry-count:b`。
 11. **模块 ABI**：部分本地模块和旧内核硬绑；重编内核后需要重编模块。
