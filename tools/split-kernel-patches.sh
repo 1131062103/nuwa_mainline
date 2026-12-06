@@ -8,10 +8,11 @@
 set -euo pipefail
 . "$(dirname -- "$0")/lib.sh"
 
-SRC=${1:-"$PROJECT_ROOT/kernel/patches/0001-nuwa-kernel-support.patch"}
+SRC=${1:-}
 OUT=${2:-"$OUT_DIR/patches-split"}
 CHECK=0
 [ "${3:-}" = "--check" ] && CHECK=1
+[ -n "$SRC" ] || die "usage: $0 MONOLITH [OUTDIR] [--check] (split series is the source of truth)"
 [ -f "$SRC" ] || die "patch not found: $SRC"
 
 rm -rf "$OUT"

@@ -1,0 +1,252 @@
+diff --git a/arch/arm64/Kconfig b/arch/arm64/Kconfig
+index cab741a695f5..42995e172cef 100644
+--- a/arch/arm64/Kconfig
++++ b/arch/arm64/Kconfig
+@@ -2626,3 +2626,31 @@ source "drivers/acpi/Kconfig"
+ source "arch/arm64/kvm/Kconfig"
+ 
+ source "kernel/livepatch/Kconfig"
++
++config NUWA_DIAG_RESET_DELAY
++	int "Nuwa diagnostic reset timer (seconds, 0=off)"
++	depends on NUWA_FORCE_BUILTIN_DTB
++	range 0 600
++	default 0
++	help
++	  Diagnostic image only.  Arms a timer that performs a PSCI
++	  SYSTEM_RESET after the given number of seconds.  A warm reset
++	  preserves ramoops so the log can be read from the next boot.
++
++config NUWA_DIAG_RESET_STAGE
++	int "Nuwa diagnostic PSCI reset stage (0=off)"
++	depends on NUWA_FORCE_BUILTIN_DTB
++	range 0 9
++	default 0
++	help
++	  Diagnostic image only.  Triggers a PSCI SYSTEM_RESET at the
++	  selected early boot stage to bisect where the kernel stops.
++
++config NUWA_FORCE_BUILTIN_DTB
++	bool "Force Xiaomi Nuwa built-in device tree"
++	depends on ARM64
++	help
++	  Ignore the device tree passed by the bootloader and use the
++	  device tree linked into the kernel image instead.  Needed to
++	  boot the Xiaomi 13 Pro (nuwa) via Android ABL: ABL supplies a
++	  vendor device tree that mainline drivers cannot use.
+diff --git a/arch/arm64/include/asm/setup.h b/arch/arm64/include/asm/setup.h
+index 3d96dde4d214..203c14d1c3b3 100644
+--- a/arch/arm64/include/asm/setup.h
++++ b/arch/arm64/include/asm/setup.h
+@@ -13,6 +13,11 @@
+ extern phys_addr_t __fdt_pointer __initdata;
+ extern u64 __cacheline_aligned boot_args[4];
+ 
++#ifdef CONFIG_NUWA_FORCE_BUILTIN_DTB
++extern const unsigned char nuwa_dtb[];
++extern const unsigned char nuwa_dtb_end[];
++#endif
++
+ static inline bool arch_parse_debug_rodata(char *arg)
+ {
+ 	extern bool rodata_enabled;
+diff --git a/arch/arm64/kernel/Makefile b/arch/arm64/kernel/Makefile
+index ea66339435bf..3774b2d58dd6 100644
+--- a/arch/arm64/kernel/Makefile
++++ b/arch/arm64/kernel/Makefile
+@@ -5,6 +5,11 @@
+ 
+ CFLAGS_armv8_deprecated.o := -I$(src)
+ 
++# Xiaomi nuwa: force the built-in mainline device tree
++NUWA_DTB_NAME ?= sm8550-xiaomi-nuwa-diag-drm
++AFLAGS_nuwa_dtb.o := -DNUWA_DTB_FILE='"$(objtree)/arch/arm64/boot/dts/qcom/$(NUWA_DTB_NAME).dtb"'
++$(obj)/nuwa_dtb.o: $(objtree)/arch/arm64/boot/dts/qcom/$(NUWA_DTB_NAME).dtb
++
+ CFLAGS_REMOVE_ftrace.o = $(CC_FLAGS_FTRACE)
+ CFLAGS_REMOVE_insn.o = $(CC_FLAGS_FTRACE)
+ CFLAGS_REMOVE_return_address.o = $(CC_FLAGS_FTRACE)
+@@ -90,3 +95,6 @@ endif
+ 
+ # for cleaning
+ subdir- += vdso vdso32
++
++# Xiaomi nuwa: must come after the obj-y := list above
++obj-$(CONFIG_NUWA_FORCE_BUILTIN_DTB) += nuwa_dtb.o
+diff --git a/arch/arm64/kernel/nuwa_dtb.S b/arch/arm64/kernel/nuwa_dtb.S
+new file mode 100644
+index 000000000000..be208fa17f3a
+--- /dev/null
++++ b/arch/arm64/kernel/nuwa_dtb.S
+@@ -0,0 +1,13 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Built-in device tree for the Xiaomi 13 Pro (nuwa).
++ * ABL hands the kernel a vendor FDT; mainline needs its own tree.
++ */
++	.section .rodata, "a"
++	.balign 8
++	.global nuwa_dtb
++	.global nuwa_dtb_end
++nuwa_dtb:
++	.incbin NUWA_DTB_FILE
++nuwa_dtb_end:
++	.balign 8
+diff --git a/arch/arm64/kernel/setup.c b/arch/arm64/kernel/setup.c
+index 29c6100f0c50..2bbf4dc88a5f 100644
+--- a/arch/arm64/kernel/setup.c
++++ b/arch/arm64/kernel/setup.c
+@@ -31,6 +31,7 @@
+ #include <linux/psci.h>
+ #include <linux/sched/task.h>
+ #include <linux/scs.h>
++#include <linux/arm-smccc.h>
+ #include <linux/mm.h>
+ 
+ #include <asm/acpi.h>
+@@ -55,6 +56,22 @@
+ #include <asm/xen/hypervisor.h>
+ #include <asm/mmu_context.h>
+ 
++#ifdef CONFIG_NUWA_DIAG_RESET_STAGE
++/*
++ * Diagnostic only: bisect early boot with a PSCI SYSTEM_RESET.
++ * Triggered only in the throw-away diagnostic image.
++ */
++#define NUWA_STAGE(n) do {						\
++	if ((n) == CONFIG_NUWA_DIAG_RESET_STAGE) {			\
++		arm_smccc_smc(0x84000009, 0, 0, 0, 0, 0, 0, 0, NULL);	\
++		for (;;)						\
++			asm volatile("wfi");				\
++	}								\
++} while (0)
++#else
++#define NUWA_STAGE(n) do { } while (0)
++#endif
++
+ static int num_standard_resources;
+ static struct resource *standard_resources;
+ 
+@@ -280,6 +297,7 @@ u64 cpu_logical_map(unsigned int cpu)
+ 
+ void __init __no_sanitize_address setup_arch(char **cmdline_p)
+ {
++	NUWA_STAGE(1);
+ 	setup_initial_init_mm(_text, _etext, _edata, _end);
+ 
+ 	*cmdline_p = boot_command_line;
+@@ -289,8 +307,16 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
+ 	early_fixmap_init();
+ 	early_ioremap_init();
+ 
++#ifdef CONFIG_NUWA_FORCE_BUILTIN_DTB
++	__fdt_pointer = __pa_symbol(nuwa_dtb);
++	pr_info("nuwa: using built-in FDT at %pa (%zu bytes)\n",
++		&__fdt_pointer, (size_t)(nuwa_dtb_end - nuwa_dtb));
++#endif
++
+ 	setup_machine_fdt(__fdt_pointer);
+ 
++	NUWA_STAGE(2);
++
+ 	/*
+ 	 * Initialise the static keys early as they may be enabled by the
+ 	 * cpufeature code and early parameters.
+@@ -331,8 +357,12 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
+ 
+ 	arm64_memblock_init();
+ 
++	NUWA_STAGE(3);
++
+ 	paging_init();
+ 
++	NUWA_STAGE(4);
++
+ 	acpi_table_upgrade();
+ 
+ 	/* Parse the ACPI tables for possible boot-time configuration */
+@@ -341,6 +371,8 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
+ 	if (acpi_disabled)
+ 		unflatten_device_tree();
+ 
++	NUWA_STAGE(5);
++
+ 	bootmem_init();
+ 
+ 	kasan_init();
+@@ -356,6 +388,8 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
+ 
+ 	init_bootcpu_ops();
+ 	smp_init_cpus();
++
++	NUWA_STAGE(6);
+ 	smp_build_mpidr_hash();
+ 
+ #ifdef CONFIG_ARM64_SW_TTBR0_PAN
+@@ -432,3 +466,66 @@ static int __init check_mmu_enabled_at_boot(void)
+ 	return 0;
+ }
+ device_initcall_sync(check_mmu_enabled_at_boot);
++
++/* Diagnostic stage markers in the initcall sequence */
++static int __init nuwa_stage7_init(void) { NUWA_STAGE(7); return 0; }
++device_initcall(nuwa_stage7_init);
++static int __init nuwa_stage8_init(void) { NUWA_STAGE(8); return 0; }
++late_initcall(nuwa_stage8_init);
++static int __init nuwa_stage9_init(void) { NUWA_STAGE(9); return 0; }
++late_initcall_sync(nuwa_stage9_init);
++
++#if CONFIG_NUWA_DIAG_RESET_DELAY > 0
++/*
++ * Diagnostic: after a fixed delay, reset the SoC with a direct PSCI call.
++ * This bypasses init and the reboot notifier chain and keeps DRAM alive so
++ * ramoops/pstore can be read from the next (stock) boot.
++ */
++static void nuwa_diag_reset_timer_fn(struct timer_list *t)
++{
++	pr_emerg("nuwa: diagnostic timer reset\n");
++	arm_smccc_smc(0x84000009, 0, 0, 0, 0, 0, 0, 0, NULL);
++	for (;;)
++		asm volatile("wfi");
++}
++
++static int __init nuwa_diag_reset_timer_init(void)
++{
++	static struct timer_list reset_timer;
++
++	timer_setup(&reset_timer, nuwa_diag_reset_timer_fn, 0);
++	reset_timer.expires = jiffies + CONFIG_NUWA_DIAG_RESET_DELAY * HZ;
++	add_timer(&reset_timer);
++	pr_info("nuwa: diagnostic reset timer armed for %d s\n",
++		CONFIG_NUWA_DIAG_RESET_DELAY);
++	return 0;
++}
++device_initcall(nuwa_diag_reset_timer_init);
++#endif
++
++#ifdef CONFIG_NUWA_DIAG_RESET_DELAY
++/*
++ * Diagnostic reset doorbell: userspace writes it to perform a direct
++ * PSCI SYSTEM_RESET.  The time at which this happens is the only
++ * reliable channel back to the host on this board.
++ */
++static ssize_t nuwa_reset_write(struct file *file, const char __user *ubuf,
++				size_t count, loff_t *ppos)
++{
++	arm_smccc_smc(0x84000009, 0, 0, 0, 0, 0, 0, 0, NULL);
++	for (;;)
++		asm volatile("wfi");
++	return count;
++}
++
++static const struct proc_ops nuwa_reset_proc_ops = {
++	.proc_write = nuwa_reset_write,
++};
++
++static int __init nuwa_reset_proc_init(void)
++{
++	proc_create("nuwa_reset", 0200, NULL, &nuwa_reset_proc_ops);
++	return 0;
++}
++late_initcall(nuwa_reset_proc_init);
++#endif

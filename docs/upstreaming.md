@@ -1,7 +1,14 @@
 # 上游化清单
 
-本地补丁集中在 `kernel/patches/0001-nuwa-kernel-support.patch`（约 4900 行）。
-目前是一整块，便于设备 bring-up，但不适合直接上游。按子系统拆分和提交顺序如下。
+本地补丁已按子系统拆成 `kernel/patches/01-arch.patch` … `08-other.patch`
+（`series` 为应用顺序），另有独立的 `0002-nuwa-usb-gadget-name.patch`。
+审查时可以合成整块补丁：
+
+```sh
+./build.sh patches-merge   # out/patches-monolithic/0001-nuwa-kernel-support.patch
+```
+
+按子系统的上游目标和阻塞点如下。
 
 | 区域 | 文件/内容 | 上游目标 | 阻塞点 |
 | --- | --- | --- | --- |
@@ -30,13 +37,10 @@ UniXNU 改进，应向 UniXNU 项目提交 PR；被接受后从本仓库移除�
 
 ## 拆分工具
 
-`tools/split-kernel-patches.sh` 可以按子系统把 `0001` 拆成 8 个补丁：
+拆分的 8 个补丁就是仓库里的正式序列，不再需要每次从整块补丁拆。修改
+`work/linux` 后用 `./build.sh patches-regen` 回写；`--check` 可先预览。
+如果拿到外部整块补丁，仍可用 `tools/split-kernel-patches.sh MONOLITH OUT --check`
+拆成同样的 8 组（现在必须显式给出整块补丁路径）。
 
-```sh
-tools/split-kernel-patches.sh kernel/patches/0001-nuwa-kernel-support.patch \
-	out/patches-split --check
-```
-
-`--check` 会从固定 base commit 提取被修改的文件、按 `series` 顺序应用拆分后的
-补丁，并逐文件与当前 patched tree 比对。当前 29 个 diff 段拆分后可以完全还原
-同一棵树；后续给每个补丁补 commit message / `Signed-off-by` 即可进入上游审查。
+当前 29 个文件拆分后可以完全还原同一棵树；后续给每个补丁补
+commit message / `Signed-off-by` 即可进入上游审查。
