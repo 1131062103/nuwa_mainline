@@ -22,6 +22,9 @@ GNU ld 2.46.1
 
 ## 源码
 
+仓库不保存整棵内核源码树；源码位置、原因和导出方式见
+[source.md](source.md)。以下是最常用的命令。
+
 内核基线固定为 `config/device.env` 中的 `KERNEL_COMMIT`（`alfaonyt/nuwa-mainline` 7.3）。默认会使用本机参考仓库：
 
 ```
@@ -42,6 +45,8 @@ export NUWA_LINUX_SRC=/path/to/nuwa-mainline
 ```sh
 ./build.sh doctor          # 检查工具链、源码和产物
 ./build.sh sources         # 导出固定内核源码并打补丁
+./build.sh source-path     # 打印 work/linux 路径
+./build.sh source-archive  # 导出完整已打补丁源码包（对应 GPL 源码）
 ./build.sh clean           # 删除 work/ 和 out/，不动 artifacts/
 ```
 
