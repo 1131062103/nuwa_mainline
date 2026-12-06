@@ -27,3 +27,16 @@
 
 `uefi/firmware/patches/0002-unixnu-clear-before-boot.patch` 是通用的
 UniXNU 改进，应向 UniXNU 项目提交 PR；被接受后从本仓库移除。
+
+## 拆分工具
+
+`tools/split-kernel-patches.sh` 可以按子系统把 `0001` 拆成 8 个补丁：
+
+```sh
+tools/split-kernel-patches.sh kernel/patches/0001-nuwa-kernel-support.patch \
+	out/patches-split --check
+```
+
+`--check` 会从固定 base commit 提取被修改的文件、按 `series` 顺序应用拆分后的
+补丁，并逐文件与当前 patched tree 比对。当前 29 个 diff 段拆分后可以完全还原
+同一棵树；后续给每个补丁补 commit message / `Signed-off-by` 即可进入上游审查。
