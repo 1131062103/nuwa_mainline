@@ -13,6 +13,7 @@
 
 - header v4 的 `Image.gz` 能被 MIUI 14 的 ABL 启动。
 - 内建主线 DTB；UFS、ext4、USB NCM、telnet/HTTP、SSH 可用。
+- USB gadget 全速卡死（`state=default`、主机 `-71`）的自动恢复已加入两个 init 并实机验证：UDC 未 `configured` 时自动做一次 `soft_connect` 重连。
 - 原生 DRM 面板、触控、GPU/Orbital 有阶段性成果；冷启动和长期稳定性仍需验证。
 - Wi-Fi 是 WCN7850 / ath12k（不是 ath11k），5 GHz、WPA、DHCP、固定 MAC 已验证。
 

@@ -23,10 +23,10 @@ ABL → boot.img (header v4)
 
 | 镜像 | SHA256 |
 | --- | --- |
-| `nuwa-boot-7.3.0-sm8550.img` | `47e97bdadbb1722461c7068f3a3926d88f345b5f3e3bea108a6e288f4bd5f0be` |
-| `nuwa-diag-7.3.0-sm8550.img` | `5e0896ad43a32c6909e258095067eb179914a947f822c7482524c6b2c2baf2e0` |
+| `nuwa-boot-7.3.0-sm8550.img` | `def634a14fee28fd18fcc0bfdf1c647ba2c964ab8ec6f97d857d7b236a11a7d2` |
+| `nuwa-diag-7.3.0-sm8550.img` | `8467b6eef7b1bed8bcc7da3f72570146e32e703e7b931b728a1e2de6550ed490` |
 
-两者都是 16,990,208 字节，header v4，空 ramdisk，内建 DTB。rootfs 镜像的内建 initramfs 中 `/init` 是 `NUWA rootfs` 脚本；诊断镜像中 `/init` 是 `NUWA DRM DIAG` 脚本。
+两者都是 16,990,208 字节，header v4，空 ramdisk，内建 DTB。rootfs 镜像的内建 initramfs 中 `/init` 是 `NUWA rootfs` 脚本；诊断镜像中 `/init` 是 `NUWA DRM DIAG` 脚本。两个 init 都会等 UDC 进入 `configured`，若 10–25 秒内仍停在 `default` 则自动做一次 `soft_connect` 断开/重连（DWC3 全速卡死恢复，2026-12-06 实机验证）。
 
 ## 构建
 
