@@ -13,14 +13,15 @@ SCHEME=$(scheme_name)
 KDIR=${NUWA_MODULE_KDIR:-"$WORK_DIR/$SCHEME-kernel"}
 DEST=${NUWA_MODULE_DEST:-"$OUT_DIR/modules-$KERNEL_RELEASE"}
 CROSS=${CROSS_COMPILE:-aarch64-linux-gnu-}
+JOBS=${JOBS:-$(nproc)}
 
 prepare_kernel_tree "$SCHEME" 0
 [ -f "$KDIR/.config" ] || die "kernel is not built: run './build.sh kernel' first (looked in $KDIR)"
 
 need make depmod
-MAKE=(make -C "$WORK_DIR/linux" O="$KDIR" ARCH=arm64 "CROSS_COMPILE=$CROSS")
+MAKE=(make -j"$JOBS" -C "$WORK_DIR/linux" O="$KDIR" ARCH=arm64 "CROSS_COMPILE=$CROSS")
 
-log "building modules"
+log "building modules ($JOBS jobs)"
 "${MAKE[@]}" modules
 rm -rf "$DEST"
 mkdir -p "$DEST"
