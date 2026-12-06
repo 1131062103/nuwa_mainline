@@ -1,0 +1,35 @@
+#!/bin/busybox sh
+# Minimal rescue shell used when switch_root fails.
+BB=/bin/busybox
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+
+$BB mount -t proc proc /proc 2>/dev/null
+$BB mount -t sysfs sysfs /sys 2>/dev/null
+$BB mount -t devtmpfs devtmpfs /dev 2>/dev/null
+$BB mkdir -p /dev/pts /tmp
+$BB mount -t devpts devpts /dev/pts 2>/dev/null
+
+echo
+echo "=== NUWA RESCUE ==="
+echo "Root filesystem did not mount; staying in initramfs."
+echo "Commands: dmesg, cat /proc/cmdline, ls /dev/sd*, mount"
+echo
+
+n=0
+while [ $n -lt 20 ]; do
+	$BB ls /sys/class/udc/* >/dev/null 2>&1 && break
+	$BB sleep 1
+	n=$((n + 1))
+done
+if [ -n "$($BB ls /sys/class/udc 2>/dev/null)" ]; then
+	for net in usb0 usb1 eth0; do
+		if [ -e "/sys/class/net/$net" ]; then
+			$BB ifconfig "$net" 192.168.42.1 netmask 255.255.255.0 up
+			echo "USB network: $net 192.168.42.1/24"
+			break
+		fi
+	done
+	$BB telnetd -p 23 -l /bin/sh 2>/dev/null && echo "telnet: 192.168.42.1:23"
+fi
+
+exec /bin/sh

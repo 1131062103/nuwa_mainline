@@ -1,0 +1,7 @@
+/work/
+/out/
+/sources/
+__pycache__/
+*.pyc
+*.tmp
+*.log

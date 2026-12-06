@@ -1,0 +1,42 @@
+{
+  "device": "nuwa",
+  "disk": {
+    "sector_size": 4096,
+    "sectors": 124331008,
+    "last_usable_lba": 124331002,
+    "backup_gpt_lba": 124331003,
+    "backup_header_lba": 124331007,
+    "entries": 128
+  },
+  "partitions": [
+    {
+      "name": "userdata",
+      "first_lba": 3110976,
+      "last_lba": 36665407,
+      "filesystem": "f2fs",
+      "label": "userdata",
+      "role": "Android /data"
+    },
+    {
+      "name": "linux",
+      "first_lba": 36665408,
+      "last_lba": 124068607,
+      "filesystem": "ext4",
+      "label": "nuwa-root",
+      "role": "Linux root"
+    },
+    {
+      "name": "ESP",
+      "first_lba": 124068608,
+      "last_lba": 124331002,
+      "filesystem": "vfat",
+      "label": "ESP",
+      "role": "UEFI system partition"
+    }
+  ],
+  "filesystem": {
+    "root_blocks_4k": 87400000,
+    "root_uuid": "e7f6528c-37e5-410a-8459-ca0d99c6d1d7",
+    "esp_bytes": 1074769920
+  }
+}

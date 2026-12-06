@@ -1,0 +1,70 @@
+--- a/drivers/firmware/efi/efi-init.c
++++ b/drivers/firmware/efi/efi-init.c
+@@ -73,7 +73,7 @@
+ 		dpy = early_memremap(primary_display_table, sizeof(*dpy));
+ 		if (!dpy) {
+ 			pr_err("Could not map primary_display config table\n");
+-			return;
++			goto clamp;
+ 		}
+ 		sysfb_primary_display = *dpy;
+ 		memset(dpy, 0, sizeof(*dpy));
+@@ -82,10 +82,24 @@
+ 		if (memblock_is_map_memory(sysfb_primary_display.screen.lfb_base))
+ 			memblock_mark_nomap(sysfb_primary_display.screen.lfb_base,
+ 					    sysfb_primary_display.screen.lfb_size);
+-
+-		if (IS_ENABLED(CONFIG_EFI_EARLYCON))
+-			efi_earlycon_reprobe();
+ 	}
++
++clamp:
++	/*
++	 * nuwa: the UEFI continuous-splash buffer is 1440x3200 but the bottom
++	 * of the panel does not show the last rows of it.  Keep the text
++	 * console in the upper part so the newest printk line stays on screen
++	 * instead of scrolling below the visible edge.
++	 *
++	 * The EFI stub populates sysfb_primary_display directly (via the GOP),
++	 * in which case primary_display_table stays invalid, so apply the
++	 * clamp unconditionally rather than only in the config-table path.
++	 */
++	if (sysfb_primary_display.screen.lfb_height > 2000)
++		sysfb_primary_display.screen.lfb_height = 2000;
++
++	if (IS_ENABLED(CONFIG_EFI_EARLYCON))
++		efi_earlycon_reprobe();
+ }
+ 
+ static int __init uefi_init(u64 efi_system_table)
+--- a/drivers/firmware/efi/libstub/efi-stub.c
++++ b/drivers/firmware/efi/libstub/efi-stub.c
+@@ -70,6 +70,15 @@
+ 	if (status != EFI_SUCCESS)
+ 		goto err_free_primary_display;
+ 
++	/*
++	 * nuwa: the panel's bottom rows are broken, so keep the text console
++	 * in the upper part.  Clamp here (in the stub) so the earlycon picks
++	 * the reduced height up at its very first setup; the kernel's
++	 * init_primary_display() clamp alone runs too late for the earlycon.
++	 */
++	if (screen->lfb_height > 2000)
++		screen->lfb_height = 2000;
++
+ 	return dpy;
+ 
+ err_free_primary_display:
+--- a/drivers/usb/gadget/legacy/ether.c
++++ b/drivers/usb/gadget/legacy/ether.c
+@@ -170,8 +170,8 @@
+ static const struct usb_descriptor_header *otg_desc[2];
+ 
+ static struct usb_string strings_dev[] = {
+-	[USB_GADGET_MANUFACTURER_IDX].s = "",
+-	[USB_GADGET_PRODUCT_IDX].s = PREFIX DRIVER_DESC,
++	[USB_GADGET_MANUFACTURER_IDX].s = "nuwa",
++	[USB_GADGET_PRODUCT_IDX].s = "nuwa linux",
+ 	[USB_GADGET_SERIAL_IDX].s = "",
+ 	{  } /* end of list */
+ };

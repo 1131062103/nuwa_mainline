@@ -1,0 +1,3132 @@
+diff --git a/arch/arm64/Kconfig b/arch/arm64/Kconfig
+index cab741a695f5..42995e172cef 100644
+--- a/arch/arm64/Kconfig
++++ b/arch/arm64/Kconfig
+@@ -2626,3 +2626,31 @@ source "drivers/acpi/Kconfig"
+ source "arch/arm64/kvm/Kconfig"
+ 
+ source "kernel/livepatch/Kconfig"
++
++config NUWA_DIAG_RESET_DELAY
++	int "Nuwa diagnostic reset timer (seconds, 0=off)"
++	depends on NUWA_FORCE_BUILTIN_DTB
++	range 0 600
++	default 0
++	help
++	  Diagnostic image only.  Arms a timer that performs a PSCI
++	  SYSTEM_RESET after the given number of seconds.  A warm reset
++	  preserves ramoops so the log can be read from the next boot.
++
++config NUWA_DIAG_RESET_STAGE
++	int "Nuwa diagnostic PSCI reset stage (0=off)"
++	depends on NUWA_FORCE_BUILTIN_DTB
++	range 0 9
++	default 0
++	help
++	  Diagnostic image only.  Triggers a PSCI SYSTEM_RESET at the
++	  selected early boot stage to bisect where the kernel stops.
++
++config NUWA_FORCE_BUILTIN_DTB
++	bool "Force Xiaomi Nuwa built-in device tree"
++	depends on ARM64
++	help
++	  Ignore the device tree passed by the bootloader and use the
++	  device tree linked into the kernel image instead.  Needed to
++	  boot the Xiaomi 13 Pro (nuwa) via Android ABL: ABL supplies a
++	  vendor device tree that mainline drivers cannot use.
+diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
+index d36cb31cf386..8878cae194ba 100644
+--- a/arch/arm64/boot/dts/qcom/Makefile
++++ b/arch/arm64/boot/dts/qcom/Makefile
+@@ -396,6 +396,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-samsung-q5q.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-sony-xperia-yodo-pdx234.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-xiaomi-sheng.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-xiaomi-nuwa.dtb
++dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-xiaomi-nuwa-ufs.dtb
+ dtb-$(CONFIG_ARCH_QCOM)	+= sm8650-ayaneo-pocket-s2.dtb
+ 
+ sm8650-hdk-display-card-dtbs	:= sm8650-hdk.dtb sm8650-hdk-display-card.dtbo
+diff --git a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-nuwa-ufs.dts b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-nuwa-ufs.dts
+new file mode 100644
+index 000000000000..cb1d28d45a1d
+--- /dev/null
++++ b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-nuwa-ufs.dts
+@@ -0,0 +1,1937 @@
++// SPDX-License-Identifier: GPL-2.0-only
++
++/dts-v1/;
++
++#include <dt-bindings/arm/qcom,ids.h>
++#include <dt-bindings/regulator/qcom,rpmh-regulator.h>
++#include <dt-bindings/leds/common.h>
++#include <dt-bindings/interconnect/qcom,icc.h>
++#include "sm8550.dtsi"
++#include "pm8010.dtsi"
++#include "pm8550.dtsi"
++#include "pm8550b.dtsi"
++#define PMK8550VE_SID 5
++#include "pm8550ve.dtsi"
++#include "pm8550vs.dtsi"
++#include "pmk8550.dtsi"
++//#include "pmr735d_a.dtsi"
++
++/delete-node/ &reserved_memory;
++
++/* Xiaomi uses alternative gpio's for i2c8 */
++/delete-node/ &qup_i2c8_data_clk;
++
++/* Xiaomi's changes for mclk pins (drv strength 2 -> 4) */
++/delete-node/ &cam1_default;
++/delete-node/ &cam3_default;
++
++/ {
++	model = "Xiaomi 13 Pro";
++	compatible = "xiaomi,nuwa", "qcom,sm8550";
++	chassis-type = "handset";
++	qcom,msm-id = <0x207 0x20000 0x218 0x20000>;
++	qcom,board-id = <0x10008 0>;
++
++	memory {
++		ddr_manufacturer_id = <0x06>;
++		ddr_device_type = <0x08>;
++		ufs_ffu_batterystatus = <0x00>;
++		ufs_ffu_bootreason = <0x00>;
++		ddr_size = <0x0c>;
++		device_type = "memory";
++		reg = <0x00 0x80000000 0x00 0x00e00000
++		       0x00 0x811d0000 0x00 0x56f90000
++		       0x00 0xd8800000 0x00 0x00000000
++		       0x00 0xe7cb0000 0x00 0x18350000
++		       0x08 0x80000000 0x00 0x35b00000
++		       0x08 0xc0000000 0x01 0x40000000
++		       0x0a 0x00000000 0x04 0x00000000
++		       0x08 0xb5d00000 0x00 0x01e00000>;
++
++		ebuff {
++		};
++	};
++
++	aliases {
++		serial0 = &uart7;
++		serial1 = &uart14;
++	};
++
++	chosen {
++		#address-cells = <2>;
++		#size-cells = <2>;
++		ranges;
++
++		//bootargs = "clk_ignore_unused pd_ignore_unused keep_bootcon console=tty0 pmos.debug-shell PMOS_NOSPLASH"; //earlycon=simplefb,0xb8000000,1440,3200 initcall_debug clk_ignore_unused pd_ignore_unused
++		bootargs = "allow_mismatched_32bit_el0";
++	};
++
++	pmic-glink {
++		compatible = "xiaomi,sm8550-pmic-glink", "qcom,sm8550-pmic-glink", "qcom,pmic-glink";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		orientation-gpios = <&tlmm 11 GPIO_ACTIVE_HIGH>;
++
++		connector@0 {
++			compatible = "usb-c-connector";
++			reg = <0>;
++			power-role = "dual";
++			data-role = "dual";
++
++			ports {
++				#address-cells = <1>;
++				#size-cells = <0>;
++
++				port@0 {
++					reg = <0>;
++
++					pmic_glink_hs_in: endpoint {
++						remote-endpoint = <&usb_1_dwc3_hs>;
++					};
++				};
++
++				port@2 {
++					reg = <2>;
++
++					pmic_glink_sbu: endpoint {
++						remote-endpoint = <&fsa4480_sbu_mux>;
++					};
++				};
++
++			};
++		};
++	};
++
++	display_avdd: regulator-avdd {
++		compatible = "regulator-fixed";
++		regulator-name = "display_avdd";
++		regulator-min-microvolt = <5500000>;
++		regulator-max-microvolt = <5500000>;
++		regulator-enable-ramp-delay = <233>;
++		enable-active-high;
++		gpio = <&pm8550_gpios 11 0>;
++		/*
++		 * No pinctrl here: applying the pm8550 "normal" pin config
++		 * fails (pin_config_group_set op failed) and leaves this
++		 * regulator unregistered, which defers the whole panel.
++		 */
++		regulator-boot-on;
++	};
++
++	display_vci: regulator-vci {
++		compatible = "regulator-fixed";
++		regulator-name = "display_vci";
++		regulator-min-microvolt = <3000000>;
++		regulator-max-microvolt = <3000000>;
++		enable-active-high;
++		gpio = <&tlmm 127 0>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&display_vci_default>;
++		regulator-boot-on;
++	};
++
++	display_vddio: regulator-vddio {
++		compatible = "regulator-fixed";
++		regulator-name = "display_vddio";
++		regulator-min-microvolt = <1800000>;
++		regulator-max-microvolt = <1800000>;
++		enable-active-high;
++		gpio = <&tlmm 126 0>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&display_vddio_default>;
++		regulator-boot-on;
++	};
++
++	display_vddd: regulator-vddd {
++		compatible = "regulator-fixed";
++		regulator-name = "display_vddd";
++		regulator-min-microvolt = <1500000>;
++		regulator-max-microvolt = <1500000>;
++		enable-active-high;
++		gpio = <&tlmm 42 0>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&display_vddd_default>;
++		regulator-boot-on;
++	};
++
++	camera_tele_avdd_ldo: regulator-cam-tele-avdd {
++		compatible = "regulator-fixed";
++		regulator-name = "camera_tele_avdd_ldo";
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++		regulator-enable-ramp-delay = <100>;
++		enable-active-high;
++		gpio = <&tlmm 57 0>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam_sensor_tele_active_avdd>;
++	};
++
++	camera_ultra_avdd_ldo: regulator-cam-ultra-avdd {
++		compatible = "regulator-fixed";
++		regulator-name = "camera_ultra_avdd_ldo";
++		regulator-min-microvolt = <2800000>;
++		regulator-max-microvolt = <2800000>;
++		regulator-enable-ramp-delay = <100>;
++		enable-active-high;
++		gpio = <&tlmm 91 0>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam_sensor_ultra_active_avdd>;
++	};
++
++	vph_pwr: vph-pwr-regulator {
++		compatible = "regulator-fixed";
++		regulator-name = "vph_pwr";
++		regulator-min-microvolt = <3700000>;
++		regulator-max-microvolt = <3700000>;
++		regulator-always-on;
++		regulator-boot-on;
++	};
++
++	wcd938x: audio-codec {
++		compatible = "qcom,wcd9380-codec";
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&wcd_default>;
++
++		qcom,micbias1-microvolt = <2750000>;
++		qcom,micbias2-microvolt = <2750000>;
++		qcom,micbias3-microvolt = <2750000>;
++		qcom,micbias4-microvolt = <2750000>;
++		qcom,mbhc-buttons-vthreshold-microvolt = <75000 150000 237000 500000 500000 500000 500000 500000>;
++		qcom,mbhc-headset-vthreshold-microvolt = <1700000>;
++		qcom,mbhc-headphone-vthreshold-microvolt = <50000>;
++		qcom,rx-device = <&wcd_rx>;
++		qcom,tx-device = <&wcd_tx>;
++
++		reset-gpios = <&tlmm 108 GPIO_ACTIVE_LOW>;
++
++		vdd-buck-supply = <&vreg_l15b_1p8>;
++		vdd-rxtx-supply = <&vreg_l15b_1p8>;
++		vdd-io-supply = <&vreg_l15b_1p8>;
++		vdd-mic-bias-supply = <&vreg_bob1>;
++
++		#sound-dai-cells = <1>;
++	};
++
++	wcn7850-pmu {
++		compatible = "qcom,wcn7850-pmu";
++
++		pinctrl-names = "default";
++		pinctrl-0 = <&wlan_en>, <&bt_default>, <&pmk8550_sleep_clk>;
++
++		wlan-enable-gpios = <&tlmm 80 GPIO_ACTIVE_HIGH>;
++		bt-enable-gpios = <&tlmm 81 GPIO_ACTIVE_HIGH>;
++
++		vdd-supply = <&vreg_s5g_0p8>;
++		vddio-supply = <&vreg_l15b_1p8>;
++		vddaon-supply = <&vreg_s2g_0p8>;
++		vdddig-supply = <&vreg_s4e_0p9>;
++		vddrfa1p2-supply = <&vreg_s4g_1p3>;
++		vddrfa1p8-supply = <&vreg_s6g_1p8>;
++
++		regulators {
++			vreg_pmu_rfa_cmn: ldo0 {
++				regulator-name = "vreg_pmu_rfa_cmn";
++			};
++
++			vreg_pmu_aon_0p59: ldo1 {
++				regulator-name = "vreg_pmu_aon_0p59";
++			};
++
++			vreg_pmu_wlcx_0p8: ldo2 {
++				regulator-name = "vreg_pmu_wlcx_0p8";
++			};
++
++			vreg_pmu_wlmx_0p85: ldo3 {
++				regulator-name = "vreg_pmu_wlmx_0p85";
++			};
++
++			vreg_pmu_btcmx_0p85: ldo4 {
++				regulator-name = "vreg_pmu_btcmx_0p85";
++			};
++
++			vreg_pmu_rfa_0p8: ldo5 {
++				regulator-name = "vreg_pmu_rfa_0p8";
++			};
++
++			vreg_pmu_rfa_1p2: ldo6 {
++				regulator-name = "vreg_pmu_rfa_1p2";
++			};
++
++			vreg_pmu_rfa_1p8: ldo7 {
++				regulator-name = "vreg_pmu_rfa_1p8";
++			};
++
++			vreg_pmu_pcie_0p9: ldo8 {
++				regulator-name = "vreg_pmu_pcie_0p9";
++			};
++
++			vreg_pmu_pcie_1p8: ldo9 {
++				regulator-name = "vreg_pmu_pcie_1p8";
++			};
++		};
++	};
++
++	gpio-keys {
++		compatible = "gpio-keys";
++
++		pinctrl-0 = <&volume_up_n>;
++		pinctrl-names = "default";
++
++		key-volume-up {
++			label = "Volume Up";
++			linux,code = <KEY_VOLUMEUP>;
++			gpios = <&pm8550_gpios 6 GPIO_ACTIVE_LOW>;
++			debounce-interval = <15>;
++			linux,can-disable;
++			wakeup-source;
++		};
++	};
++
++	reserved_memory: reserved-memory {
++		#address-cells = <2>;
++		#size-cells = <2>;
++		ranges;
++
++		hyp_mem: hyp-region@80000000 {
++			no-map;
++			reg = <0x00 0x80000000 0x00 0xa00000>;
++		};
++
++		cpusys_vm_mem: cpusys-vm-region@80a00000 {
++			no-map;
++			reg = <0x00 0x80a00000 0x00 0x400000>;
++		};
++
++		/* merged xbl_dt_log, xbl_ramdump, aop_image */
++		xbl_dt_log_merged_mem: xbl-dt-log-merged-region@81a00000 {
++			no-map;
++			reg = <0x00 0x81a00000 0x00 0x260000>;
++		};
++
++		aop_cmd_db_mem: aop-cmd-db-region@81c60000 {
++			compatible = "qcom,cmd-db";
++			no-map;
++			reg = <0x00 0x81c60000 0x00 0x20000>;
++		};
++
++		/* merged aop_config, tme_crash_dump, tme_log, uefi_log */
++		aop_config_merged_mem: aop-config-merged-region@81c80000 {
++			no-map;
++			reg = <0x00 0x81c80000 0x00 0x74000>;
++		};
++
++		/* secdata region can be reused by apps */
++		smem: smem@81d00000 {
++			no-map;
++			reg = <0x00 0x81d00000 0x00 0x200000>;
++			hwlocks = <&tcsr_mutex 3>;
++			compatible = "qcom,smem";
++		};
++
++		adsp_mhi_mem: adsp-mhi-region@81f00000 {
++			no-map;
++			reg = <0x00 0x81f00000 0x00 0x20000>;
++		};
++
++		tz_stat_region: tz-stat-region@82700000 {
++			no-map;
++			reg = <0x00 0x82700000 0x00 0x100000>;
++		};
++
++		mpss_mem: mpss-region@8a800000 {
++			no-map;
++			reg = <0x00 0x8a800000 0x00 0x10800000>;
++		};
++
++		q6_mpss_dtb_mem: q6-mpss-dtb-region@9b000000 {
++			no-map;
++			reg = <0x00 0x9b000000 0x00 0x80000>;
++		};
++
++		ipa_fw_mem: ipa-fw-region@9b080000 {
++			no-map;
++			reg = <0x00 0x9b080000 0x00 0x10000>;
++		};
++
++		ipa_gsi_mem: ipa-gsi-region@9b090000 {
++			no-map;
++			reg = <0x00 0x9b090000 0x00 0xa000>;
++		};
++
++		gpu_micro_code_mem: gpu-micro-code-region@9b09a000 {
++			no-map;
++			reg = <0x00 0x9b09a000 0x00 0x2000>;
++		};
++
++		video_mem: video-region@9bb00000 {
++			no-map;
++			reg = <0x00 0x9bb00000 0x00 0x700000>;
++		};
++
++		cdsp_mem: cdsp-region@9c900000 {
++			no-map;
++			reg = <0x00 0x9c900000 0x00 0x2000000>;
++		};
++
++		q6_cdsp_dtb_mem: q6-cdsp-dtb-region@9e900000 {
++			no-map;
++			reg = <0x00 0x9e900000 0x00 0x80000>;
++		};
++
++		q6_adsp_dtb_mem: q6-adsp-dtb-region@9e980000 {
++			no-map;
++			reg = <0x00 0x9e980000 0x00 0x80000>;
++		};
++
++		adspslpi_mem: adspslpi-region@9ea00000 {
++			no-map;
++			reg = <0x00 0x9ea00000 0x00 0x4880000>;
++		};
++
++		dump_display_mem: dump-display-region@a4a80000 {
++			no-map;
++			reg = <0x00 0xa4a80000 0x00 0x800>;
++		};
++
++		mpss_dsm_mem: mpss-dsm-region@d4d00000 {
++			no-map;
++			reg = <0x00 0xd4d00000 0x00 0x3300000>;
++		};
++
++		xbl_sc_mem: xbl-sc-region@d8100000 {
++			no-map;
++			reg = <0x00 0xd8100000 0x00 0x40000>;
++		};
++
++		cpucp_fw_mem: cpucp-fw-region@d8140000 {
++			no-map;
++			reg = <0x00 0xd8140000 0x00 0x1c0000>;
++		};
++
++		qtee_mem: qtee-region@d8300000 {
++			no-map;
++			reg = <0x00 0xd8300000 0x00 0x500000>;
++		};
++
++		hwfence_shbuf: hwfence-shbuf-region@e6440000 {
++			no-map;
++			reg = <0x00 0xe6440000 0x00 0x2dd000>;
++		};
++
++		rmtfs_mem: rmtfs-region@e8100000 {
++			compatible = "qcom,rmtfs-mem";
++			reg = <0x0 0xe8100000 0x0 0x280000>;
++			no-map;
++
++			qcom,client-id = <1>;
++			qcom,vmid = <QCOM_SCM_VMID_MSS_MSA>;
++		};
++
++		llcc_lpi_mem: llcc-lpi-region@ff800000 {
++			no-map;
++			reg = <0x00 0xff800000 0x00 0x600000>;
++		};
++
++		xbl_ramdump_mem: xbl-ramdump-region@81200000 {
++			no-map;
++			reg = <0x00 0x81200000 0x00 0x280000>;
++		};
++	
++		global_sync_mem: global-sync-region@82600000 {
++			no-map;
++			reg = <0x00 0x82600000 0x00 0x100000>;
++		};
++
++		spss_mem: spss-region@9b100000 {
++			no-map;
++			reg = <0x00 0x9b100000 0x00 0x180000>;
++		};
++
++		spu_tz_shared_mem: spu-tz-shared-mem@9b280000 {
++			no-map;
++			reg = <0x00 0x9b280000 0x00 0x60000>;
++		};
++
++		spu_modem_shared_mem: spu-modem-shared-mem@9b2e0000 {
++			no-map;
++			reg = <0x00 0x9b2e0000 0x00 0x20000>;
++		};
++
++		camera_mem: camera-region@9b300000 {
++			no-map;
++			reg = <0x00 0x9b300000 0x00 0x800000>;
++		};
++
++		cvp_mem: cvp-region@9c200000 {
++			no-map;
++			reg = <0x00 0x9c200000 0x00 0x700000>;
++		};
++
++		adspslpi_extra_mem: adspslpi-extra-region@a3280000 {
++			no-map;
++			reg = <0x00 0xa3280000 0x00 0x1800000>;
++		};
++
++		tz_reserved_mem: tz-reserved-region@d8000000 {
++			no-map;
++			reg = <0x00 0xd8000000 0x00 0x100000>;
++		};
++
++		oem_vm_vblk0_ring_mem: oem-vm-vblk0-ring@f7afc000 {
++			no-map;
++			reg = <0x00 0xf7afc000 0x00 0x4000>;
++		};
++
++		oem_vm_swiotlb_mem: oem-vm-swiotlb@f7b00000 {
++			no-map;
++			reg = <0x00 0xf7b00000 0x00 0x100000>;
++		};
++
++		oem_vm_region_mem: oem-vm-region@f7c00000 {
++			no-map;
++			reg = <0x00 0xf7c00000 0x00 0x4800000>;
++		};
++
++		ramoops_mem: ramoops@a7000000 {
++			compatible = "ramoops";
++			reg = <0x00 0xa7000000 0x00 0x400000>;
++			console-size = <0x200000>;
++			pmsg-size = <0x200000>;
++		};
++
++		splash_mem: splash-region@b8000000 {
++			no-map;
++			reg = <0x00 0xb8000000 0x00 0x2b00000>;
++			/*
++			 * 1:1 mapping for the bootloader scanout buffer: the SMMU
++			 * installs it while probing, so MDSS autorefresh keeps
++			 * reading splash until the DPU takes over (fuxi recipe).
++			 */
++			iommu-addresses = <&mdss 0x0 0xb8000000 0x0 0x2b00000>;
++		};
++	};
++
++	sound {
++		compatible = "qcom,sm8550-sndcard", "qcom,sm8450-sndcard";
++		pinctrl-0 = <&i2s1_default>;
++		pinctrl-names = "default";
++
++		clocks = <&q6prmcc LPASS_CLK_ID_SEC_MI2S_IBIT LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
++		clock-names = "sec_i2s";
++
++		model = "Xiaomi-13Pro";
++		audio-routing = "IN1_HPHL", "HPHL_OUT",
++				"IN2_HPHR", "HPHR_OUT",
++				"AMIC1", "MIC BIAS1",
++				"AMIC2", "MIC BIAS2",
++				"AMIC3", "MIC BIAS3",
++				"AMIC4", "MIC BIAS3",
++				"AMIC5", "MIC BIAS4",
++				"TX SWR_INPUT0", "ADC1_OUTPUT",
++				"TX SWR_INPUT1", "ADC2_OUTPUT",
++				"TX SWR_INPUT0", "ADC3_OUTPUT",
++				"TX SWR_INPUT1", "ADC4_OUTPUT",
++				"MultiMedia1 Playback", "B SPK",
++				"MultiMedia1 Playback", "T SPK";
++
++		secondary-i2s-dai-link {
++			link-name = "Secondary MI2S Playback";
++
++			cpu {
++				sound-dai = <&q6apmbedai SECONDARY_MI2S_RX>;
++			};
++
++			codec {
++				sound-dai = <&cs35l41_b 0>, <&cs35l41_t 0>;
++			};
++
++			platform {
++				sound-dai = <&q6apm>;
++			};
++		};
++
++		wcd-playback-dai-link {
++			link-name = "WCD Playback";
++
++			cpu {
++				sound-dai = <&q6apmbedai RX_CODEC_DMA_RX_0>;
++			};
++
++			codec {
++				sound-dai = <&wcd938x 0>, <&swr1 0>, <&lpass_rxmacro 0>;
++			};
++
++			platform {
++				sound-dai = <&q6apm>;
++			};
++		};
++
++		wcd-capture-dai-link {
++			link-name = "WCD Capture";
++
++			cpu {
++				sound-dai = <&q6apmbedai TX_CODEC_DMA_TX_3>;
++			};
++
++			codec {
++				sound-dai = <&wcd938x 1>, <&swr2 0>, <&lpass_txmacro 0>;
++			};
++
++			platform {
++				sound-dai = <&q6apm>;
++			};
++		};
++	};
++	lpi_spi2 {
++		compatible = "spi-gpio";
++		#address-cells = <1>;
++		#size-cells = <0>;
++		pinctrl-0 = <&lpi_spi2_default>;
++		pinctrl-names = "default";
++
++		miso-gpios = <&tlmm 192 GPIO_ACTIVE_HIGH>;
++		mosi-gpios = <&tlmm 193 GPIO_ACTIVE_HIGH>;
++		sck-gpios = <&tlmm 194 GPIO_ACTIVE_HIGH>;
++		cs-gpios = <&tlmm 195 GPIO_ACTIVE_HIGH>;
++		num-chipselects = <1>;
++
++		lsm6dsx@0 {
++			reg = <0>;
++			compatible = "st,lsm6dso";
++			spi-max-frequency = <9600000>;
++			interrupt-parent = <&tlmm>;
++			interrupts = <84 IRQ_TYPE_LEVEL_HIGH>;
++			vdd-supply = <&vreg_l1b_1p8>;
++			vddio-supply = <&vreg_l1b_1p8>;
++		};
++	};
++};
++
++&apps_rsc {
++	regulators-0 {
++		compatible = "qcom,pm8550-rpmh-regulators";
++		qcom,pmic-id = "b";
++
++		vdd-bob1-supply = <&vph_pwr>;
++		vdd-bob2-supply = <&vph_pwr>;
++		vdd-l1-l4-l10-supply = <&vreg_s6g_1p8>;
++		vdd-l2-l13-l14-supply = <&vreg_bob1>;
++		vdd-l3-supply = <&vreg_s4g_1p3>;
++		vdd-l5-l16-supply = <&vreg_bob1>;
++		vdd-l6-l7-supply = <&vreg_bob1>;
++		vdd-l8-l9-supply = <&vreg_bob1>;
++		vdd-l11-supply = <&vreg_s4g_1p3>;
++		vdd-l12-supply = <&vreg_s6g_1p8>;
++		vdd-l15-supply = <&vreg_s6g_1p8>;
++		vdd-l17-supply = <&vreg_bob2>;
++
++		vreg_bob1: bob1 {
++			regulator-name = "vreg_bob1";
++			regulator-min-microvolt = <3008000>;
++			regulator-max-microvolt = <3960000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		/* Xiaomi change for Camera Modules */
++		vreg_bob2: bob2 {
++			regulator-name = "vreg_bob2";
++			regulator-min-microvolt = <2704000>;
++			regulator-max-microvolt = <3104000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l1b_1p8: ldo1 {
++			regulator-name = "vreg_l1b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2b_3p0: ldo2 {
++			regulator-name = "vreg_l2b_3p0";
++			regulator-min-microvolt = <3008000>;
++			regulator-max-microvolt = <3008000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l5b_3p1: ldo5 {
++			regulator-name = "vreg_l5b_3p1";
++			regulator-min-microvolt = <3104000>;
++			regulator-max-microvolt = <3104000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l6b_1p8: ldo6 {
++			regulator-name = "vreg_l6b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <3008000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l7b_1p8: ldo7 {
++			regulator-name = "vreg_l7b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <3008000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l8b_1p8: ldo8 {
++			regulator-name = "vreg_l8b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <3008000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-always-on;
++			regulator-boot-on;
++		};
++
++		vreg_l9b_2p9: ldo9 {
++			regulator-name = "vreg_l9b_2p9";
++			regulator-min-microvolt = <2960000>;
++			regulator-max-microvolt = <3008000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l10b_1p8: ldo10 {
++			regulator-name = "vreg_l10b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-always-on;
++		};
++
++		vreg_l11b_1p2: ldo11 {
++			regulator-name = "vreg_l11b_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1504000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l12b_1p8: ldo12 {
++			regulator-name = "vreg_l12b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-always-on;
++			regulator-boot-on;
++		};
++
++		vreg_l13b_3p0: ldo13 {
++			regulator-name = "vreg_l13b_3p0";
++			regulator-min-microvolt = <3000000>;
++			regulator-max-microvolt = <3000000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		/* Xiaomi change for Camera Modules */
++		vreg_l14b_3p2: ldo14 {
++			regulator-name = "vreg_l14b_3p2";
++			regulator-min-microvolt = <3104000>;
++			regulator-max-microvolt = <3104000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l15b_1p8: ldo15 {
++			regulator-name = "vreg_l15b_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-always-on;
++		};
++
++		/* Xiaomi change for Camera Modules */
++		vreg_l16b_2p8: ldo16 {
++			regulator-name = "vreg_l16b_2p8";
++			regulator-min-microvolt = <3104000>;
++			regulator-max-microvolt = <3104000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l17b_2p5: ldo17 {
++			regulator-name = "vreg_l17b_2p5";
++			regulator-min-microvolt = <2504000>;
++			regulator-max-microvolt = <2504000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++
++	regulators-1 {
++		compatible = "qcom,pm8550vs-rpmh-regulators";
++		qcom,pmic-id = "c";
++
++		vdd-l3-supply = <&vreg_s4e_0p9>;
++
++		vreg_l1c_0p91: ldo1 {
++			regulator-name = "vreg_l1c_0p9";
++			regulator-min-microvolt = <1056000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2c_1p056: ldo2 {
++			regulator-name = "vreg_l2c_0p1056";
++			regulator-min-microvolt = <1056000>;
++			regulator-max-microvolt = <1056000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3c_0p91: ldo3 {
++			regulator-name = "vreg_l3c_0p9";
++			regulator-min-microvolt = <880000>;
++			regulator-max-microvolt = <912000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++
++	regulators-2 {
++		compatible = "qcom,pm8550vs-rpmh-regulators";
++		qcom,pmic-id = "d";
++
++		vdd-l1-supply = <&vreg_s4e_0p9>;
++
++		vreg_l1d_0p88: ldo1 {
++			regulator-name = "vreg_l1d_0p88";
++			regulator-min-microvolt = <880000>;
++			regulator-max-microvolt = <920000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++
++	regulators-3 {
++		compatible = "qcom,pm8550vs-rpmh-regulators";
++		qcom,pmic-id = "e";
++
++		vdd-l1-supply = <&vreg_s4e_0p9>;
++		vdd-l2-supply = <&vreg_s4e_0p9>;
++		vdd-l3-supply = <&vreg_s4g_1p3>;
++		vdd-s4-supply = <&vph_pwr>;
++		vdd-s5-supply = <&vph_pwr>;
++
++		vreg_s4e_0p9: smps4 {
++			regulator-name = "vreg_s4e_0p9";
++			regulator-min-microvolt = <904000>;
++			regulator-max-microvolt = <984000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_s5e_1p1: smps5 {
++			regulator-name = "vreg_s5e_1p1";
++			regulator-min-microvolt = <1080000>;
++			regulator-max-microvolt = <1120000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l1e_0p88: ldo1 {
++			regulator-name = "vreg_l1e_0p88";
++			regulator-min-microvolt = <880000>;
++			regulator-max-microvolt = <912000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-always-on;
++			regulator-boot-on;
++		};
++
++		vreg_l2e_0p9: ldo2 {
++			regulator-name = "vreg_l2e_0p9";
++			regulator-min-microvolt = <872000>;
++			regulator-max-microvolt = <972000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3e_1p2: ldo3 {
++			regulator-name = "vreg_l3e_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-always-on;
++			regulator-boot-on;
++		};
++	};
++
++	regulators-4 {
++		compatible = "qcom,pm8550ve-rpmh-regulators";
++		qcom,pmic-id = "f";
++
++		vdd-l1-supply = <&vreg_s4e_0p9>;
++		vdd-l2-supply = <&vreg_s4e_0p9>;
++		vdd-l3-supply = <&vreg_s4e_0p9>;
++		vdd-s4-supply = <&vph_pwr>;
++
++		vreg_s4f_0p5: smps4 {
++			regulator-name = "vreg_s4f_0p5";
++			regulator-min-microvolt = <300000>;
++			regulator-max-microvolt = <700000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l1f_0p9: ldo1 {
++			regulator-name = "vreg_l1f_0p9";
++			regulator-min-microvolt = <880000>;
++			regulator-max-microvolt = <912000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2f_0p88: ldo2 {
++			regulator-name = "vreg_l2f_0p88";
++			regulator-min-microvolt = <880000>;
++			regulator-max-microvolt = <912000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3f_0p91: ldo3 {
++			regulator-name = "vreg_l3f_0p91";
++			regulator-min-microvolt = <880000>;
++			regulator-max-microvolt = <912000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-always-on;
++		};
++	};
++
++	regulators-5 {
++		compatible = "qcom,pm8550vs-rpmh-regulators";
++		qcom,pmic-id = "g";
++
++		vdd-l1-supply = <&vreg_s4g_1p3>;
++		vdd-l2-supply = <&vreg_s4g_1p3>;
++		vdd-l3-supply = <&vreg_s4g_1p3>;
++		vdd-s1-supply = <&vph_pwr>;
++		vdd-s2-supply = <&vph_pwr>;
++		vdd-s3-supply = <&vph_pwr>;
++		vdd-s4-supply = <&vph_pwr>;
++		vdd-s5-supply = <&vph_pwr>;
++		vdd-s6-supply = <&vph_pwr>;
++
++		vreg_s1g_1p2: smps1 {
++			regulator-name = "vreg_s1g_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1300000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_s2g_0p8: smps2 {
++			regulator-name = "vreg_s2g_0p8";
++			regulator-min-microvolt = <500000>;
++			regulator-max-microvolt = <1036000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		/*
++		vreg_s3g_0p7: smps3 {
++			regulator-name = "vreg_s3g_0p7";
++			regulator-min-microvolt = <300000>;
++			regulator-max-microvolt = <1004000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++		*/
++
++		vreg_s4g_1p3: smps4 {
++			regulator-name = "vreg_s4g_1p3";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1352000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_s5g_0p8: smps5 {
++			regulator-name = "vreg_s5g_0p8";
++			regulator-min-microvolt = <500000>;
++			regulator-max-microvolt = <1004000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_s6g_1p8: smps6 {
++			regulator-name = "vreg_s6g_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <2000000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l1g_1p2: ldo1 {
++			regulator-name = "vreg_l1g_1p2";
++			regulator-min-microvolt = <1144000>;
++			regulator-max-microvolt = <1256000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2g_1p2: ldo2 {
++			regulator-name = "vreg_l2g_1p2";
++			regulator-min-microvolt = <1100000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3g_1p2: ldo3 {
++			regulator-name = "vreg_l3g_1p2";
++			regulator-min-microvolt = <1200000>;
++			regulator-max-microvolt = <1200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++
++	regulators-6 {
++		compatible = "qcom,pm8010-rpmh-regulators";
++		qcom,pmic-id = "m";
++
++		vdd-l1-l2-supply = <&vreg_s4g_1p3>;
++		vdd-l3-l4-supply = <&vreg_bob2>;
++		vdd-l5-supply = <&vreg_s6g_1p8>;
++		vdd-l6-supply = <&vreg_bob1>;
++		vdd-l7-supply = <&vreg_bob1>;
++
++		vreg_l1m_1p056: ldo1 {
++			regulator-name = "vreg_l1m_1p056";
++			regulator-min-microvolt = <1104000>;
++			regulator-max-microvolt = <1104000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l2m_1p056: ldo2 {
++			regulator-name = "vreg_l2m_1p056";
++			regulator-min-microvolt = <1056000>;
++			regulator-max-microvolt = <1056000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l3m_2p8: ldo3 {
++			regulator-name = "vreg_l3m_2p8";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <2800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l4m_2p8: ldo4 {
++			regulator-name = "vreg_l4m_2p8";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <2800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l5m_1p8: ldo5 {
++			regulator-name = "vreg_l5m_1p8";
++			regulator-min-microvolt = <1800000>;
++			regulator-max-microvolt = <1800000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++
++		vreg_l6m_1p8: ldo6 {
++			regulator-name = "vreg_l6m_1p8";
++			regulator-min-microvolt = <3000000>;
++			regulator-max-microvolt = <3200000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++			regulator-always-on;
++			regulator-boot-on;
++		};
++
++		vreg_l7m_2p9: ldo7 {
++			regulator-name = "vreg_l7m_2p9";
++			regulator-min-microvolt = <2800000>;
++			regulator-max-microvolt = <2904000>;
++			regulator-initial-mode = <RPMH_REGULATOR_MODE_HPM>;
++		};
++	};
++};
++
++&camss {
++	vdda-phy-supply = <&vreg_l1e_0p88>;
++	vdda-pll-supply = <&vreg_l3e_1p2>;
++
++	status = "okay";
++
++	ports {
++		#address-cells = <1>;
++		#size-cells = <0>;
++		port@3 {
++			reg = <3>;
++
++			csiphy3_ep: endpoint {
++				data-lanes = <0 1 2 3>;
++				remote-endpoint = <&s5kjn1_tele_ep>;
++			};
++		};
++
++		port@5 {
++			reg = <5>;
++
++			csiphy5_ep: endpoint {
++				data-lanes = <0 1 2 3>;
++				remote-endpoint = <&s5kjn1_uw_ep>;
++			};
++		};
++	};
++};
++
++&cci1 {
++	status = "okay";
++};
++
++&cci1_i2c0 {
++	clock-frequency = <1000000>;
++
++	camera@3d { // UW
++		compatible = "samsung,s5kjn1";
++		reg = <0x3d>;
++		status = "okay";
++
++		reset-gpios = <&tlmm 117 GPIO_ACTIVE_LOW>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam1_default>, <&cam_uw_reset_default>;
++
++		clocks = <&camcc CAM_CC_MCLK1_CLK>;
++		clock-names = "mclk";
++		clock-frequency = <19200000>;
++
++		orientation = <1>;
++		rotation = <90>;
++
++		vddio-supply = <&vreg_l5m_1p8>;
++		vddd-supply = <&vreg_l1c_0p91>;
++		vdda-supply = <&camera_ultra_avdd_ldo>;
++
++		port {
++			s5kjn1_uw_ep: endpoint {
++				data-lanes = <1 2 3 4>;
++				link-frequencies = /bits/ 64 <857600000>;
++				remote-endpoint = <&csiphy5_ep>;
++			};
++		};
++	};
++};
++
++/*
++ * Currently returns error: failed to write reg 0x0100: -6 when launched using qcam
++ * Although the driver itself probes. But we will keep it just in case..
++ */
++
++&cci0 {
++	status = "okay";
++};
++
++&cci0_i2c0 {
++	clock-frequency = <1000000>;
++
++	camera@2d { // TELE
++		compatible = "samsung,s5kjn1";
++		reg = <0x2d>;
++		status = "okay";
++
++		reset-gpios = <&tlmm 119 GPIO_ACTIVE_LOW>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&cam3_default>, <&cam_tele_reset_default>;
++
++		clocks = <&camcc CAM_CC_MCLK3_CLK>;
++		clock-names = "mclk";
++		clock-frequency = <19200000>;
++
++		orientation = <1>;
++		rotation = <180>;
++
++		vddio-supply = <&vreg_l5m_1p8>;
++		vddd-supply = <&vreg_l2c_1p056>;
++		vdda-supply = <&camera_tele_avdd_ldo>;
++
++		port {
++			s5kjn1_tele_ep: endpoint {
++				data-lanes = <1 2 3 4>;
++				link-frequencies = /bits/ 64 <857600000>;
++				remote-endpoint = <&csiphy3_ep>;
++			};
++		};
++	};
++};
++
++&ipa {
++	qcom,gsi-loader = "self";
++	memory-region = <&ipa_fw_mem>;
++	sram = <&nuwa_ipa_modem_tables>;
++	firmware-name = "qcom/sm8550/nuwa/ipa_fws.mbn";
++	status = "okay";
++};
++
++&imem {
++	nuwa_ipa_modem_tables: modem-tables@28000 {
++		reg = <0x28000 0x2000>;
++	};
++};
++
++&qupv3_id_0 {
++	status = "okay";
++};
++
++&qupv3_id_1 {
++	status = "okay";
++};
++
++&gpi_dma1 {
++	status = "okay";
++};
++
++&gpi_dma2 {
++	status = "okay";
++};
++
++&dispcc {
++ status = "okay";
++};
++
++&spi9 {
++	status = "okay";
++
++	ir-led@0 {
++		compatible = "ir-spi-led";
++		reg = <0>;
++		spi-max-frequency = <19200000>;
++	};
++};
++
++&i2c_master_hub_0 {
++	status = "okay";
++};
++
++&i2c_hub_2 {
++	status = "okay";
++
++	typec-mux@42 {
++		compatible = "fcs,fsa4480";
++		reg = <0x42>;
++
++		vcc-supply = <&vreg_bob1>;
++
++		mode-switch;
++		orientation-switch;
++
++		port {
++			fsa4480_sbu_mux: endpoint {
++				remote-endpoint = <&pmic_glink_sbu>;
++			};
++		};
++	};
++};
++
++&i2c0 {
++	clock-frequency = <1000000>;
++	status = "okay";
++
++	nfc@28 {
++		compatible = "nxp,nxp-nci-i2c";
++		reg = <0x28>;
++		interrupt-parent = <&tlmm>;
++		interrupts = <55 IRQ_TYPE_LEVEL_HIGH>;
++		enable-gpios = <&tlmm 30 GPIO_ACTIVE_HIGH>;
++		firmware-gpios = <&tlmm 12 GPIO_ACTIVE_HIGH>;
++		vdd-supply = <&vreg_l15b_1p8>;
++		pinctrl-names = "default";
++		pinctrl-0 = <&nfc_int_default>, <&nfc_ctrl_default>;
++	};
++};
++
++&i2c8 {
++	status = "okay";
++	clock-frequency = <1000000>;
++	cs35l41_b: cs35l41@40 {
++		compatible = "cirrus,cs35l41";
++		reg = <0x40>;
++		interrupt-parent = <&tlmm>;
++		interrupts = <99 IRQ_TYPE_LEVEL_LOW>;
++		reset-gpios = <&tlmm 183 GPIO_ACTIVE_HIGH>;
++		#sound-dai-cells = <1>;
++		sound-name-prefix = "B";
++		cirrus,boost-type = <0>;
++		cirrus,boost-peak-milliamp = <4000>;
++		cirrus,boost-ind-nanohenry = <1000>;
++		cirrus,boost-cap-microfarad = <15>;
++		cirrus,asp-sdout-hiz = <3>;
++		cirrus,gpio2-output-enable;
++		cirrus,gpio2-src-select = <4>;
++	};
++
++	cs35l41_t: cs35l41@42 {
++		compatible = "cirrus,cs35l41";
++		reg = <0x42>;
++		interrupt-parent = <&tlmm>;
++		interrupts = <98 IRQ_TYPE_LEVEL_LOW>;
++		reset-gpios = <&tlmm 182 GPIO_ACTIVE_HIGH>;
++		#sound-dai-cells = <1>;
++		sound-name-prefix = "T";
++		cirrus,boost-type = <0>;
++		cirrus,boost-peak-milliamp = <4000>;
++		cirrus,boost-ind-nanohenry = <1000>;
++		cirrus,boost-cap-microfarad = <15>;
++		cirrus,asp-sdout-hiz = <3>;
++		cirrus,gpio2-output-enable;
++		cirrus,gpio2-src-select = <4>;
++	};
++};
++
++&pm8550b_eusb2_repeater {
++	vdd18-supply = <&vreg_l15b_1p8>;
++	vdd3-supply = <&vreg_l5b_3p1>;
++};
++
++&remoteproc_adsp {
++	firmware-name = "qcom/sm8550/nuwa/adsp.mbn",
++			"qcom/sm8550/nuwa/adsp_dtb.mbn";
++	status = "okay";
++};
++
++&remoteproc_cdsp {
++	firmware-name = "qcom/sm8550/nuwa/cdsp.mbn",
++			"qcom/sm8550/nuwa/cdsp_dtb.mbn";
++	status = "okay";
++};
++
++&remoteproc_mpss {
++	firmware-name = "qcom/sm8550/nuwa/modem.mbn",
++			"qcom/sm8550/nuwa/modem_dtb.mbn";
++	status = "okay";
++};
++
++&pm8550_flash {
++       status = "okay";
++       led-0 {
++               function = LED_FUNCTION_FLASH;
++               color = <LED_COLOR_ID_WHITE>;
++               led-sources = <1>, <2>; // Combine both LEDs into one
++               led-max-microamp = <500000>;
++               flash-max-microamp = <2000000>;
++               flash-max-timeout-us = <1280000>;
++               function-enumerator = <0>;
++       };
++};
++
++&spi4 {
++	status = "disabled";
++};
++
++&soc {
++        spi4-gpio {
++                compatible = "spi-gpio";
++                #address-cells = <1>;
++                #size-cells = <0>;
++
++                pinctrl-names = "default";
++                pinctrl-0 = <&spi4_pins>;
++
++                sck-gpios = <&tlmm 46 GPIO_ACTIVE_HIGH>;
++                mosi-gpios = <&tlmm 45 GPIO_ACTIVE_HIGH>;
++                miso-gpios = <&tlmm 44 GPIO_ACTIVE_HIGH>;
++                cs-gpios = <&tlmm 47 GPIO_ACTIVE_LOW>;
++                num-chipselects = <1>;
++                status = "okay";
++		fts@0 {
++			status = "okay";
++			compatible = "st,fts";
++			reg = <0x0>;
++			interrupt-parent = <&tlmm>;
++			interrupts = <25 0x2008>;
++			reset-gpios = <&tlmm 24 GPIO_ACTIVE_HIGH>;
++			pinctrl-names = "pmx_ts_active", "pmx_ts_suspend";
++			pinctrl-0 = <&mi_ts_active>;
++			pinctrl-1 = <&ts_int_suspend &ts_reset_suspend>;
++			avdd-supply = <&vreg_l6m_1p8>;
++			vdd-supply = <&vreg_l12b_1p8>;
++			fts,pwr-reg-name = "avdd";
++			fts,bus-reg-name = "vdd";
++			fts,irq-gpios = <&tlmm 25 0x2008>;
++			fts,reset-gpios = <&tlmm 24 0x00>;
++			fts,irq-flags = <0x2008>;
++
++			fts,x-max = <14400>;
++			fts,y-max = <32000>;
++			// fts,support-thp;
++			fts,support-thp-fw;
++			spi-max-frequency = <12000000>;
++			fts,default-fw-name = "st_fts_m2.ftb";
++			fts,config-array-size = <1>;
++			fts,touch-follow-performance-def = <3>;
++			fts,touch-tap-sensitivity-def = <4>;
++			fts,touch-aim-sensitivity-def = <3>;
++			fts,touch-tap-stability-def = <3>;
++			fts,cornerfilter-area-step1 = <150>;
++			fts,cornerfilter-area-step2 = <280>;
++			fts,cornerfilter-area-step3 = <400>;
++			fts,touch-deadzone-filter-ver = <2 0 0 0 0 0 0 0
++							2 1 0 0 0 0 0 0
++							2 2 0 0 0 3199 0 0
++							2 3 1439 0 1439 3199 0 0>;
++
++			fts,touch-deadzone-filter-hor = <2 0 0 0 1439 7 0 0
++							2 1 0 3192 1439 3199 0 0
++							2 2 0 0 0 3199 0 0
++							2 3 1439 0 1439 3199 0 0>;
++			fts,touch-edgezone-filter-ver = <1 0 0 0 0 0 0 0
++						1 1 0 0 0 0 0 0
++						1 2 0 0 60 3199 0 0
++						1 3 1379 0 1439 3199 0 0>;
++
++			fts,touch-edgezone-filter-hor = <1 0 0 0 1439 70 0 0
++							1 1 0 3129 1439 3199 0 0
++							1 2 0 0 60 3199 0 0
++							1 3 1379 0 1439 3199 0 0>;
++
++			fts,touch-cornerzone-filter-ver = <0 0 0 0 0 0 0 0
++							0 1 0 0 0 0 0 0
++							0 2 0 2799 250 3199 0 0
++							0 3 1189 2799 1439 3199 0 0>;
++
++			fts,touch-cornerzone-filter-hor1 = <0 0 0 0 280 280 0 0
++							0 1 0 0 0 0 0 0
++							0 2 0 2919 280 3199 0 0
++							0 3 0 0 0 0 0 0>;
++
++			fts,touch-cornerzone-filter-hor2 = <0 0 0 0 0 0 0 0
++						0 1 1159 0 1439 280 0 0
++						0 2 0 0 0 0 0 0
++						0 3 1159 2919 1439 3199 0 0>;
++
++			fts,touch-follow-performance = <10 15 1
++						8 15 1
++						6 15 1
++						4 15 1
++						2 15 1>;
++
++			fts,touch-tap-sensitivity = <160 150 140 120 100>;
++			fts,touch-aim-sensitivity = <10 8 6 4 2>;
++			fts,touch-tap-stability = <8 12 15 18 25>;
++			fts,touch-expert-array = <6 15 1 120 6 15
++						  2 15 1 120 4 15
++						  4 15 1 120 2 15>;
++			fts,cfg_0 {
++				fts,tp-vendor = <0x38>;
++				fts,fw-name = "st_fts_m2.ftb";
++				fts,limit-name = "stm_fts_production_limits.csv";
++			};
++		};
++	};
++};
++
++&pm8550b_haptics {
++	qcom,lra-period-us = <7692>;
++	qcom,vmax-mv = <1650>;
++	status = "okay";
++};
++
++&pcie0 {
++	wake-gpios = <&tlmm 96 GPIO_ACTIVE_HIGH>;
++	perst-gpios = <&tlmm 94 GPIO_ACTIVE_LOW>;
++
++	pinctrl-names = "default";
++	pinctrl-0 = <&pcie0_default_state>;
++
++	status = "okay";
++};
++
++&pcie0_port0 {
++	status = "okay";
++
++	wifi@0 {
++		compatible = "pci17cb,1107";
++		reg = <0x10000 0x0 0x0 0x0 0x0>;
++
++		vddrfacmn-supply = <&vreg_pmu_rfa_cmn>;
++		vddaon-supply = <&vreg_pmu_aon_0p59>;
++		vddwlcx-supply = <&vreg_pmu_wlcx_0p8>;
++		vddwlmx-supply = <&vreg_pmu_wlmx_0p85>;
++		vddrfa0p8-supply = <&vreg_pmu_rfa_0p8>;
++		vddrfa1p2-supply = <&vreg_pmu_rfa_1p2>;
++		vddrfa1p8-supply = <&vreg_pmu_rfa_1p8>;
++		vddpcie0p9-supply = <&vreg_pmu_pcie_0p9>;
++		vddpcie1p8-supply = <&vreg_pmu_pcie_1p8>;
++		status = "okay";
++	};
++};
++
++&pcie0_phy {
++	vdda-phy-supply = <&vreg_l1e_0p88>;
++	vdda-pll-supply = <&vreg_l3e_1p2>;
++
++	status = "okay";
++};
++
++&mdss {
++	memory-region = <&splash_mem>;
++	status = "okay";
++};
++
++&mdss_dsi0 {
++	vdda-supply = <&vreg_l3e_1p2>;
++	status = "okay";
++
++	display_panel: panel@0 {
++		compatible = "samsung,amb673cp01-m2";
++		reg = <0>;
++
++		pinctrl-names = "default", "sleep";
++		pinctrl-0 = <&sde_dsi_active>, <&sde_te_active>;
++		pinctrl-1 = <&sde_dsi_suspend>, <&sde_te_suspend>;
++		reset-gpios = <&tlmm 133 GPIO_ACTIVE_LOW>;
++
++		avdd-supply = <&display_avdd>;
++		vci-supply = <&display_vci>;
++		vddio-supply = <&display_vddio>;
++		vddd-supply = <&display_vddd>;
++
++		port {
++			panel_in: endpoint {
++				remote-endpoint = <&mdss_dsi0_out>;
++			};
++		};
++	};
++};
++
++&mdss_dsi0_out {
++	status = "okay";
++	data-lanes = <0 1 2 3>;
++	remote-endpoint = <&panel_in>;
++};
++
++&mdss_dsi0_phy {
++	vdds-supply = <&vreg_l1e_0p88>;
++	status = "okay";
++};
++
++&iris {
++	status = "okay";
++
++	firmware-name = "qcom/sm8550/nuwa/vpu30_4v.mbn";
++};
++
++&gpu {
++	status = "okay";
++
++	zap-shader {
++		firmware-name = "qcom/sm8550/nuwa/a740_zap.mbn";
++	};
++};
++
++&swr1 {
++	status = "okay";
++
++	/* WCD9380 RX */
++	wcd_rx: codec@0,4 {
++		compatible = "sdw20217010d00";
++		reg = <0 4>;
++		qcom,rx-port-mapping = <1 2 3 4 5>;
++	};
++};
++
++&swr2 {
++	status = "okay";
++
++	/* WCD9380 TX */
++	wcd_tx: codec@0,3 {
++		compatible = "sdw20217010d00";
++		reg = <0 3>;
++		qcom,tx-port-mapping = <2 2 3 4>;
++	};
++};
++
++/*
++ * AudioReach backend for the two CS35L41 speaker amps on Secondary MI2S.
++ * The q6apm-lpass-dais driver needs this child node to associate the
++ * q6prm SEC_MI2S_IBIT clock with the DAI; without it the MI2S BCLK never
++ * runs and the amps time out in their PLL enable sequence.
++ */
++&q6apmbedai {
++	#address-cells = <1>;
++	#size-cells = <0>;
++
++	dai@12 {
++		reg = <SECONDARY_MI2S_RX>;
++		clocks = <&q6prmcc LPASS_CLK_ID_SEC_MI2S_IBIT LPASS_CLK_ATTRIBUTE_COUPLE_NO>;
++		clock-names = "bclk";
++	};
++};
++
++&tlmm {
++	gpio-reserved-ranges = <32 8>;
++
++	nfc_int_default: nfc-int-default-state {
++		pins = "gpio55";
++		function = "gpio";
++		bias-pull-down;
++		drive-strength = <2>;
++	};
++
++	nfc_ctrl_default: nfc-ctrl-default-state {
++		pins = "gpio12", "gpio30", "gpio31";
++		function = "gpio";
++		bias-disable;
++		drive-strength = <2>;
++	};
++
++	hall_sensor_default: hall-sensor-default-state {
++		pins = "gpio171";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-up;
++	};
++
++	sde_dsi_active: mdss-dsi-active-state {
++		pins = "gpio133";
++		function = "gpio";
++		drive-strength = <8>;
++		bias-pull-down;
++	};
++
++	sde_dsi_suspend: mdss-dsi-suspend-state {
++		pins = "gpio133";
++		function = "gpio";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++
++	sde_te_active: sde-te-active-state {
++		pins = "gpio86";
++		function = "mdp_vsync";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++
++	sde_te_suspend: sde-te-suspend-state {
++		pins = "gpio86";
++		function = "mdp_vsync";
++		drive-strength = <2>;
++		bias-pull-down;
++	};
++
++	bt_default: bt-default-state {
++		bt-en-pins {
++			pins = "gpio81";
++			function = "gpio";
++			drive-strength = <16>;
++			bias-disable;
++		};
++
++		sw-ctrl-pins {
++			pins = "gpio82";
++			function = "gpio";
++			bias-pull-down;
++		};
++	};
++
++	wlan_en: wlan-en-state {
++		pins = "gpio80";
++		function = "gpio";
++		drive-strength = <8>;
++		bias-pull-down;
++	};
++
++	qup_i2c8_data_clk: qup-i2c8-data-clk-state {
++		scl-pins {
++			pins = "gpio1";
++			function = "qup2_se0_l1_mirb";
++			drive-strength = <2>;
++			bias-pull-up = <2200>;
++		};
++
++		sda-pins {
++			pins = "gpio0";
++			function = "qup2_se0_l0_mirb";
++			drive-strength = <2>;
++			bias-pull-up = <2200>;
++		};
++	};
++
++	wcd_default: wcd-reset-n-active-state {
++		pins = "gpio108";
++		function = "gpio";
++		drive-strength = <16>;
++		bias-disable;
++		output-low;
++	};
++
++	i2s1_default: i2s1-default-state {
++		sck-pins {
++			pins = "gpio121";
++			function = "i2s1_sck";
++			drive-strength = <8>;
++			bias-disable;
++			output-high;
++		};
++
++		data0-pins {
++			pins = "gpio122";
++			function = "i2s1_data0";
++			drive-strength = <8>;
++			bias-disable;
++		};
++
++		ws-pins {
++			pins = "gpio123";
++			function = "i2s1_ws";
++			drive-strength = <8>;
++			bias-disable;
++			output-high;
++		};
++
++		data1-pins {
++			pins = "gpio124";
++			function = "i2s1_data1";
++			drive-strength = <8>;
++			bias-disable;
++			output-high;
++		};
++	};
++
++	display_vci_default: display-vci-default-state {
++		pins = "gpio127";
++		function = "gpio";
++		bias-disable;
++		drive-strength = <2>;
++	};
++
++	display_vddio_default: display-vddio-default-state {
++		pins = "gpio126";
++		function = "gpio";
++		bias-disable;
++		drive-strength = <2>;
++	};
++
++	display_vddd_default: display-vddd-default-state {
++		pins = "gpio42";
++		function = "gpio";
++		bias-disable;
++		drive-strength = <2>;
++	};
++
++	spi4_pins: spi4-default-state {
++                pins = "gpio44", "gpio45", "gpio46", "gpio47";
++                function = "gpio";
++                drive-strength = <6>;
++                bias-disable;
++        };
++
++	mi_ts_active: mi_ts_active-state {
++		pins = "gpio25", "gpio24";
++		function = "gpio";
++		bias-pull-up;
++		drive-strength = <8>;
++	};
++
++	ts_reset_suspend: ts_reset_suspend-state {
++		pins = "gpio24";
++		function = "gpio";
++		bias-pull-down;
++		drive-strength = <2>;
++	};
++
++	ts_int_suspend: ts_int_suspend-state {
++		pins = "gpio25";
++		function = "gpio";
++		bias-pull-down;
++		drive-strength = <2>;
++	};
++
++	lpi_spi2_default: lpi-spi2-default-state {
++               /* MISO, MOSI, CLK, CS */
++               pins = "gpio192", "gpio193", "gpio194", "gpio195";
++               function = "gpio";
++       };
++
++	cam_sensor_tele_active_avdd: cam_sensor_tele_active_avdd {
++               pins = "gpio57";
++               function = "gpio";
++	       bias-disable;
++               drive-strength = <2>;
++       };
++       cam_sensor_ultra_active_avdd: cam_sensor_ultra_active_avdd {
++	       pins = "gpio91";
++               function = "gpio";
++               bias-disable;
++	       drive-strength = <2>;
++       };
++       cam1_default: cam1-default-state {
++	   mclk-pins {
++	       pins = "gpio101";
++               function = "cam_mclk";
++               bias-disable;
++	       drive-strength = <4>;
++          };
++       };
++       cam3_default: cam3-default-state {
++	  mclk-pins {
++               pins = "gpio103";
++	       function = "cam_mclk";
++               bias-disable;
++               drive-strength = <4>;
++	  };
++       };
++       cam_tele_reset_default: cam-tele-reset-default-state {
++               pins = "gpio119";
++               function = "gpio";
++               bias-disable;
++               drive-strength = <2>;
++       };
++       cam_uw_reset_default: cam-uw-reset-default-state {
++               pins = "gpio117";
++		function = "gpio";
++               bias-disable;
++                drive-strength = <2>;
++       };
++};
++
++&uart14 {
++	status = "okay";
++
++	bluetooth {
++		compatible = "qcom,wcn7850-bt";
++
++		local-bd-address = [ c4 2f 4f e4 fe bc ];
++
++		vddrfacmn-supply = <&vreg_pmu_rfa_cmn>;
++		vddaon-supply = <&vreg_pmu_aon_0p59>;
++		vddwlcx-supply = <&vreg_pmu_wlcx_0p8>;
++		vddwlmx-supply = <&vreg_pmu_wlmx_0p85>;
++		vddrfa0p8-supply = <&vreg_pmu_rfa_0p8>;
++		vddrfa1p2-supply = <&vreg_pmu_rfa_1p2>;
++		vddrfa1p8-supply = <&vreg_pmu_rfa_1p8>;
++
++		max-speed = <3200000>;
++	};
++};
++
++&pm8550_gpios {
++	display_avdd_default: display-avdd-default-state {
++		pins = "gpio11";
++		function = "normal";
++		bias-disable;
++		output-enable;
++		drive-strength = <3>;
++	};
++
++	volume_up_n: volume-up-n-state {
++		pins = "gpio6";
++		function = "normal";
++		power-source = <1>;
++		bias-pull-up;
++		input-enable;
++	};
++};
++
++&pm8010_n {
++	status = "disabled";
++};
++
++&pon_pwrkey {
++	status = "okay";
++};
++
++&pon_resin {
++	linux,code = <KEY_VOLUMEDOWN>;
++
++	status = "okay";
++};
++
++&pmk8550_gpios {
++	pmk8550_sleep_clk: sleep-clk-state {
++		pins = "gpio3";
++		function = "func1";
++		input-disable;
++		output-enable;
++		bias-disable;
++		power-source = <0>;
++	};
++};
++
++&pmk8550_rtc {
++	nvmem-cells = <&rtc_offset>;
++	nvmem-cell-names = "offset";
++};
++
++&pmk8550_sdam_2 {
++	rtc_offset: rtc-offset@bc {
++		reg = <0xbc 0x4>;
++	};
++};
++
++&ufs_mem_hc {
++	reset-gpios = <&tlmm 210 GPIO_ACTIVE_LOW>;
++	vcc-supply = <&vreg_l17b_2p5>;
++	vcc-max-microamp = <1300000>;
++	vccq-supply = <&vreg_l1g_1p2>;
++	vccq-max-microamp = <1200000>;
++	vdd-hba-supply = <&vreg_l3g_1p2>;
++
++	status = "okay";
++};
++
++&ufs_mem_phy {
++	vdda-phy-supply = <&vreg_l1d_0p88>;
++	vdda-pll-supply = <&vreg_l3e_1p2>;
++
++	status = "okay";
++};
++
++&usb_1 {
++	/* USB 2.0 only */
++	qcom,select-utmi-as-pipe-clk;
++	dr_mode = "otg";
++	usb-role-switch;
++	maximum-speed = "high-speed";
++	/* Remove USB3 phy */
++	phys = <&usb_1_hsphy>;
++	phy-names = "usb2-phy";
++	status = "okay";
++};
++
++&usb_1_dwc3_hs {
++	remote-endpoint = <&pmic_glink_hs_in>;
++};
++
++&usb_1_hsphy {
++	vdd-supply = <&vreg_l1e_0p88>;
++	vdda12-supply = <&vreg_l3e_1p2>;
++
++	phys = <&pm8550b_eusb2_repeater>;
++
++	status = "okay";
++};
++
++&sleep_clk {
++	clock-frequency = <32764>;
++};
++
++&xo_board {
++	clock-frequency = <76800000>;
++};
++
++//#include "sm8550-xiaomi-nuwa-simplefb.dts"
++
++/* Diagnostic image: no ADSP / pmic-glink, force USB peripheral mode */
++&usb_1 {
++	dr_mode = "peripheral";
++	/delete-property/ usb-role-switch;
++};
++
++/*
++ * nuwa diag (DRM bring-up): apps_smmu stays enabled because msm/mdss needs it.
++ * With CONFIG_ARM_SMMU_DISABLE_BYPASS_BY_DEFAULT=y every SID not attached to
++ * the SMMU faults, so usb_1 must keep its iommus.  The proven USB fix is to
++ * drop dma-coherent only: iommu-dma then maps the buffers non-cacheable and
++ * does explicit cache maintenance (see README §5.7).
++ */
++/*
++ * nuwa: match the known-working canonical nuwa.dts — keep the USB node's
++ * iommus, interconnects and dma-coherent intact.  Deleting dma-coherent (an
++ * earlier guess) makes the dwc3 event/TRB DMA fail once apps_smmu is enabled
++ * for the display, and the device never enumerates.  dr_mode is forced to
++ * peripheral so the gadget does not depend on the PMIC GLINK role switch.
++ */
++&usb_1 {
++	dr_mode = "peripheral";
++	/delete-property/ usb-role-switch;
++};
++
++&scm {
++	/delete-property/ interconnects;
++};
++
++/*
++ * Persistent (UFS/Fedora) boot: the rootfs provides the a740 SQE/GMU/ZAP
++ * firmware in /lib/firmware, so keep Adreno enabled for EGLFS/Orbital.
++ */
++&gpu {
++	status = "okay";
++};
++
++&iris {
++	status = "disabled";
++};
+diff --git a/arch/arm64/include/asm/setup.h b/arch/arm64/include/asm/setup.h
+index 3d96dde4d214..203c14d1c3b3 100644
+--- a/arch/arm64/include/asm/setup.h
++++ b/arch/arm64/include/asm/setup.h
+@@ -13,6 +13,11 @@
+ extern phys_addr_t __fdt_pointer __initdata;
+ extern u64 __cacheline_aligned boot_args[4];
+ 
++#ifdef CONFIG_NUWA_FORCE_BUILTIN_DTB
++extern const unsigned char nuwa_dtb[];
++extern const unsigned char nuwa_dtb_end[];
++#endif
++
+ static inline bool arch_parse_debug_rodata(char *arg)
+ {
+ 	extern bool rodata_enabled;
+diff --git a/arch/arm64/kernel/Makefile b/arch/arm64/kernel/Makefile
+index ea66339435bf..3774b2d58dd6 100644
+--- a/arch/arm64/kernel/Makefile
++++ b/arch/arm64/kernel/Makefile
+@@ -5,6 +5,11 @@
+ 
+ CFLAGS_armv8_deprecated.o := -I$(src)
+ 
++# Xiaomi nuwa: force the built-in mainline device tree
++NUWA_DTB_NAME ?= sm8550-xiaomi-nuwa-diag-drm
++AFLAGS_nuwa_dtb.o := -DNUWA_DTB_FILE='"$(objtree)/arch/arm64/boot/dts/qcom/$(NUWA_DTB_NAME).dtb"'
++$(obj)/nuwa_dtb.o: $(objtree)/arch/arm64/boot/dts/qcom/$(NUWA_DTB_NAME).dtb
++
+ CFLAGS_REMOVE_ftrace.o = $(CC_FLAGS_FTRACE)
+ CFLAGS_REMOVE_insn.o = $(CC_FLAGS_FTRACE)
+ CFLAGS_REMOVE_return_address.o = $(CC_FLAGS_FTRACE)
+@@ -90,3 +95,6 @@ endif
+ 
+ # for cleaning
+ subdir- += vdso vdso32
++
++# Xiaomi nuwa: must come after the obj-y := list above
++obj-$(CONFIG_NUWA_FORCE_BUILTIN_DTB) += nuwa_dtb.o
+diff --git a/arch/arm64/kernel/nuwa_dtb.S b/arch/arm64/kernel/nuwa_dtb.S
+new file mode 100644
+index 000000000000..be208fa17f3a
+--- /dev/null
++++ b/arch/arm64/kernel/nuwa_dtb.S
+@@ -0,0 +1,13 @@
++/* SPDX-License-Identifier: GPL-2.0-only */
++/*
++ * Built-in device tree for the Xiaomi 13 Pro (nuwa).
++ * ABL hands the kernel a vendor FDT; mainline needs its own tree.
++ */
++	.section .rodata, "a"
++	.balign 8
++	.global nuwa_dtb
++	.global nuwa_dtb_end
++nuwa_dtb:
++	.incbin NUWA_DTB_FILE
++nuwa_dtb_end:
++	.balign 8
+diff --git a/arch/arm64/kernel/setup.c b/arch/arm64/kernel/setup.c
+index 29c6100f0c50..2bbf4dc88a5f 100644
+--- a/arch/arm64/kernel/setup.c
++++ b/arch/arm64/kernel/setup.c
+@@ -31,6 +31,7 @@
+ #include <linux/psci.h>
+ #include <linux/sched/task.h>
+ #include <linux/scs.h>
++#include <linux/arm-smccc.h>
+ #include <linux/mm.h>
+ 
+ #include <asm/acpi.h>
+@@ -55,6 +56,22 @@
+ #include <asm/xen/hypervisor.h>
+ #include <asm/mmu_context.h>
+ 
++#ifdef CONFIG_NUWA_DIAG_RESET_STAGE
++/*
++ * Diagnostic only: bisect early boot with a PSCI SYSTEM_RESET.
++ * Triggered only in the throw-away diagnostic image.
++ */
++#define NUWA_STAGE(n) do {						\
++	if ((n) == CONFIG_NUWA_DIAG_RESET_STAGE) {			\
++		arm_smccc_smc(0x84000009, 0, 0, 0, 0, 0, 0, 0, NULL);	\
++		for (;;)						\
++			asm volatile("wfi");				\
++	}								\
++} while (0)
++#else
++#define NUWA_STAGE(n) do { } while (0)
++#endif
++
+ static int num_standard_resources;
+ static struct resource *standard_resources;
+ 
+@@ -280,6 +297,7 @@ u64 cpu_logical_map(unsigned int cpu)
+ 
+ void __init __no_sanitize_address setup_arch(char **cmdline_p)
+ {
++	NUWA_STAGE(1);
+ 	setup_initial_init_mm(_text, _etext, _edata, _end);
+ 
+ 	*cmdline_p = boot_command_line;
+@@ -289,8 +307,16 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
+ 	early_fixmap_init();
+ 	early_ioremap_init();
+ 
++#ifdef CONFIG_NUWA_FORCE_BUILTIN_DTB
++	__fdt_pointer = __pa_symbol(nuwa_dtb);
++	pr_info("nuwa: using built-in FDT at %pa (%zu bytes)\n",
++		&__fdt_pointer, (size_t)(nuwa_dtb_end - nuwa_dtb));
++#endif
++
+ 	setup_machine_fdt(__fdt_pointer);
+ 
++	NUWA_STAGE(2);
++
+ 	/*
+ 	 * Initialise the static keys early as they may be enabled by the
+ 	 * cpufeature code and early parameters.
+@@ -331,8 +357,12 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
+ 
+ 	arm64_memblock_init();
+ 
++	NUWA_STAGE(3);
++
+ 	paging_init();
+ 
++	NUWA_STAGE(4);
++
+ 	acpi_table_upgrade();
+ 
+ 	/* Parse the ACPI tables for possible boot-time configuration */
+@@ -341,6 +371,8 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
+ 	if (acpi_disabled)
+ 		unflatten_device_tree();
+ 
++	NUWA_STAGE(5);
++
+ 	bootmem_init();
+ 
+ 	kasan_init();
+@@ -356,6 +388,8 @@ void __init __no_sanitize_address setup_arch(char **cmdline_p)
+ 
+ 	init_bootcpu_ops();
+ 	smp_init_cpus();
++
++	NUWA_STAGE(6);
+ 	smp_build_mpidr_hash();
+ 
+ #ifdef CONFIG_ARM64_SW_TTBR0_PAN
+@@ -432,3 +466,66 @@ static int __init check_mmu_enabled_at_boot(void)
+ 	return 0;
+ }
+ device_initcall_sync(check_mmu_enabled_at_boot);
++
++/* Diagnostic stage markers in the initcall sequence */
++static int __init nuwa_stage7_init(void) { NUWA_STAGE(7); return 0; }
++device_initcall(nuwa_stage7_init);
++static int __init nuwa_stage8_init(void) { NUWA_STAGE(8); return 0; }
++late_initcall(nuwa_stage8_init);
++static int __init nuwa_stage9_init(void) { NUWA_STAGE(9); return 0; }
++late_initcall_sync(nuwa_stage9_init);
++
++#if CONFIG_NUWA_DIAG_RESET_DELAY > 0
++/*
++ * Diagnostic: after a fixed delay, reset the SoC with a direct PSCI call.
++ * This bypasses init and the reboot notifier chain and keeps DRAM alive so
++ * ramoops/pstore can be read from the next (stock) boot.
++ */
++static void nuwa_diag_reset_timer_fn(struct timer_list *t)
++{
++	pr_emerg("nuwa: diagnostic timer reset\n");
++	arm_smccc_smc(0x84000009, 0, 0, 0, 0, 0, 0, 0, NULL);
++	for (;;)
++		asm volatile("wfi");
++}
++
++static int __init nuwa_diag_reset_timer_init(void)
++{
++	static struct timer_list reset_timer;
++
++	timer_setup(&reset_timer, nuwa_diag_reset_timer_fn, 0);
++	reset_timer.expires = jiffies + CONFIG_NUWA_DIAG_RESET_DELAY * HZ;
++	add_timer(&reset_timer);
++	pr_info("nuwa: diagnostic reset timer armed for %d s\n",
++		CONFIG_NUWA_DIAG_RESET_DELAY);
++	return 0;
++}
++device_initcall(nuwa_diag_reset_timer_init);
++#endif
++
++#ifdef CONFIG_NUWA_DIAG_RESET_DELAY
++/*
++ * Diagnostic reset doorbell: userspace writes it to perform a direct
++ * PSCI SYSTEM_RESET.  The time at which this happens is the only
++ * reliable channel back to the host on this board.
++ */
++static ssize_t nuwa_reset_write(struct file *file, const char __user *ubuf,
++				size_t count, loff_t *ppos)
++{
++	arm_smccc_smc(0x84000009, 0, 0, 0, 0, 0, 0, 0, NULL);
++	for (;;)
++		asm volatile("wfi");
++	return count;
++}
++
++static const struct proc_ops nuwa_reset_proc_ops = {
++	.proc_write = nuwa_reset_write,
++};
++
++static int __init nuwa_reset_proc_init(void)
++{
++	proc_create("nuwa_reset", 0200, NULL, &nuwa_reset_proc_ops);
++	return 0;
++}
++late_initcall(nuwa_reset_proc_init);
++#endif
+diff --git a/drivers/gpu/drm/msm/dsi/dsi_host.c b/drivers/gpu/drm/msm/dsi/dsi_host.c
+index bc8bfaae9ff0..04a9c57341ee 100644
+--- a/drivers/gpu/drm/msm/dsi/dsi_host.c
++++ b/drivers/gpu/drm/msm/dsi/dsi_host.c
+@@ -2370,6 +2370,13 @@ int msm_dsi_host_cmd_rx(struct mipi_dsi_host *host,
+ 		break;
+ 	default:
+ 		pr_warn("%s:Invalid response cmd\n", __func__);
++		pr_warn("nuwa-dsi: rxraw=%02x %02x %02x %02x %02x %02x %02x %02x pkt=%d rlen=%d short=%d\n",
++			buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7],
++			pkt_size, rlen, short_response);
++		pr_warn("nuwa-dsi: ack_err=%08x timeout=%08x status0=%08x\n",
++			dsi_read(msm_host, REG_DSI_ACK_ERR_STATUS),
++			dsi_read(msm_host, REG_DSI_TIMEOUT_STATUS),
++			dsi_read(msm_host, REG_DSI_STATUS0));
+ 		ret = 0;
+ 	}
+ 
+@@ -2545,6 +2552,22 @@ int msm_dsi_host_power_on(struct mipi_dsi_host *host,
+ 
+ 	dsi_timing_setup(msm_host, is_bonded_dsi);
+ 	dsi_sw_reset(msm_host);
++
++	/*
++	 * nuwa: the bootloader can leave the DSI test pattern generator
++	 * enabled; while it is, the controller sends the test pattern
++	 * instead of the real frame data (proven on the SM8550 fuxi port).
++	 */
++	{
++		u32 test_pattern = dsi_read(msm_host, REG_DSI_TEST_PATTERN_GEN_CTRL);
++
++		if (test_pattern) {
++			pr_info("msm-dsi: clear stale test pattern 0x%x\n",
++				test_pattern);
++			dsi_write(msm_host, REG_DSI_TEST_PATTERN_GEN_CTRL, 0);
++		}
++	}
++
+ 	dsi_ctrl_enable(msm_host, phy_shared_timings, phy);
+ 
+ 	msm_host->power_on = true;
+diff --git a/drivers/gpu/drm/panel/panel-samsung-amb673cp01-m2.c b/drivers/gpu/drm/panel/panel-samsung-amb673cp01-m2.c
+index 26810d6039bd..ac46922338cc 100644
+--- a/drivers/gpu/drm/panel/panel-samsung-amb673cp01-m2.c
++++ b/drivers/gpu/drm/panel/panel-samsung-amb673cp01-m2.c
+@@ -26,6 +26,7 @@ struct m2_38_0c_0a_dsc {
+ 	struct mipi_dsi_device *dsi;
+ 	struct drm_dsc_config dsc;
+ 	struct gpio_desc *reset_gpio;
++	bool bootloader_on;
+ 	int hbm_enabled;
+ 	int pwm_16pulse;
+ 	u8 panel_build_id;
+@@ -215,6 +216,28 @@ static int m2_38_0c_0a_dsc_prepare_mode(struct drm_panel *panel, unsigned int ra
+ 		return dev_err_probe(dev, -EINVAL, "unsupported refresh rate %u\n", rate);
+ 	}
+ 
++	/*
++	 * The bootloader leaves the panel running.  Re-initialising it on top
++	 * of that leaves it dark (DRM and backlight report on, the screen
++	 * stays black) until the next full power cycle.  Boot-on regulators
++	 * without always-on are enabled with use_count 0, so taking and
++	 * dropping a reference really cuts them: do that once and cold-start
++	 * the panel (same workaround as the SM8550 fuxi port).
++	 */
++	if (ctx->bootloader_on) {
++		ctx->bootloader_on = false;
++		gpiod_direction_output(ctx->reset_gpio, 1);
++		regulator_enable(ctx->avdd);
++		regulator_enable(ctx->vci);
++		regulator_enable(ctx->vddio);
++		regulator_enable(ctx->vddd);
++		regulator_disable(ctx->avdd);
++		regulator_disable(ctx->vci);
++		regulator_disable(ctx->vddio);
++		regulator_disable(ctx->vddd);
++		msleep(100);
++	}
++
+ 	ret = regulator_enable(ctx->avdd);
+ 	if (ret)
+ 		return ret;
+@@ -256,6 +279,15 @@ static int m2_38_0c_0a_dsc_prepare_mode(struct drm_panel *panel, unsigned int ra
+ 	} else {
+ 		dev_info(dev, "panel build ID: %#02x\n", ctx->panel_build_id);
+ 	}
++
++	/*
++	 * The init sequence above programs brightness 0.  The DRM core never
++	 * calls backlight_update_status() by itself, so push the configured
++	 * level here while the DSI link is still in command mode.
++	 */
++	if (ctx->panel.backlight)
++		backlight_update_status(ctx->panel.backlight);
++
+ 	return 0;
+ 
+ reset:
+@@ -574,9 +606,15 @@ static int m2_38_0c_0a_dsc_probe(struct mipi_dsi_device *dsi)
+ 				     "Failed to get reset-gpios\n");
+ 
+ 	ctx->dsi = dsi;
++	ctx->bootloader_on = true;
+ 	mipi_dsi_set_drvdata(dsi, ctx);
+ 
+ 	dsi->lanes = 4;
++	/*
++	 * Keep RGB101010: with DSC the msm pclk calculation then yields the
++	 * 1,359.7 Mbit/s per lane the vendor DSI stack reports (1360000000 Hz).
++	 * RGB888 here would drop the link to ~1.09 Gbit/s.
++	 */
+ 	dsi->format = MIPI_DSI_FMT_RGB101010;
+ 	dsi->mode_flags = MIPI_DSI_MODE_VIDEO_BURST |
+ 			  MIPI_DSI_CLOCK_NON_CONTINUOUS | MIPI_DSI_MODE_LPM |
+diff --git a/drivers/interconnect/Kconfig b/drivers/interconnect/Kconfig
+index 882dcb0b4a5b..0861a25bb172 100644
+--- a/drivers/interconnect/Kconfig
++++ b/drivers/interconnect/Kconfig
+@@ -22,6 +22,19 @@ config INTERCONNECT_CLK
+ 	help
+ 	  Support for wrapping clocks into the interconnect nodes.
+ 
++config NUWA_KEEP_ICC_INIT
++	bool "nuwa diag: keep bootloader interconnect votes"
++	depends on INTERCONNECT
++	help
++	  Diagnostic hack for Xiaomi 13 Pro (nuwa) mainline RAM-boot images.
++	  icc_sync_state() normally drops the bandwidth votes that the
++	  bootloader left in the interconnect hardware; on this device that
++	  powers down the display NoC path and blanks the screen.  With this
++	  option the votes are preserved while the interconnect providers
++	  still register, so SCM/SMMU/USB device links can become ready.
++
++	  Only for the diagnostic image; say N otherwise.
++
+ config INTERCONNECT_KUNIT_TEST
+ 	tristate "KUnit tests for Interconnect framework"
+ 	depends on KUNIT
+diff --git a/drivers/interconnect/core.c b/drivers/interconnect/core.c
+index 4aa991a54101..3c2837315c25 100644
+--- a/drivers/interconnect/core.c
++++ b/drivers/interconnect/core.c
+@@ -1217,8 +1217,8 @@ static int of_count_icc_providers(struct device_node *np)
+ 
+ void icc_sync_state(struct device *dev)
+ {
+-	struct icc_provider *p;
+-	struct icc_node *n;
++	struct icc_provider *p __maybe_unused;
++	struct icc_node *n __maybe_unused;
+ 	static int count;
+ 
+ 	count++;
+@@ -1228,6 +1228,16 @@ void icc_sync_state(struct device *dev)
+ 
+ 	mutex_lock(&icc_lock);
+ 	mutex_lock(&icc_bw_lock);
++#ifdef CONFIG_NUWA_KEEP_ICC_INIT
++	/*
++	 * nuwa diag: keep the bandwidth votes the bootloader programmed.
++	 * Dropping them powers down the display NoC path and blanks the
++	 * screen, which makes the RAM-only diagnostic image useless.
++	 * Leave synced_state false so the initial votes keep acting as a
++	 * floor for any later bandwidth aggregation as well.
++	 */
++	dev_info(dev, "nuwa: keeping bootloader interconnect votes\n");
++#else
+ 	synced_state = true;
+ 	list_for_each_entry(p, &icc_providers, provider_list) {
+ 		dev_dbg(p->dev, "interconnect provider is in synced state\n");
+@@ -1240,6 +1250,7 @@ void icc_sync_state(struct device *dev)
+ 			}
+ 		}
+ 	}
++#endif /* CONFIG_NUWA_KEEP_ICC_INIT */
+ 	mutex_unlock(&icc_bw_lock);
+ 	mutex_unlock(&icc_lock);
+ }
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+index 795e8ec7e8fa..483e9e4147b3 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+@@ -426,6 +426,7 @@ static const struct of_device_id qcom_smmu_client_of_match[] __maybe_unused = {
+ 	{ .compatible = "qcom,sm8150-mdss" },
+ 	{ .compatible = "qcom,sm8250-mdss" },
+ 	{ .compatible = "qcom,sm8450-mdss" },
++	{ .compatible = "qcom,sm8550-mdss" },
+ 	{ .compatible = "qcom,x1e80100-mdss" },
+ 	{ }
+ };
+diff --git a/drivers/phy/phy-snps-eusb2.c b/drivers/phy/phy-snps-eusb2.c
+index af4fa17ac6cb..749b4275d89f 100644
+--- a/drivers/phy/phy-snps-eusb2.c
++++ b/drivers/phy/phy-snps-eusb2.c
+@@ -5,6 +5,7 @@
+ 
+ #include <linux/bitfield.h>
+ #include <linux/clk.h>
++#include <linux/debugfs.h>
+ #include <linux/delay.h>
+ #include <linux/iopoll.h>
+ #include <linux/phy/phy.h>
+@@ -371,6 +372,7 @@ static int qcom_snps_eusb2_hsphy_init(struct phy *p)
+ 	snps_eusb2_hsphy_write_mask(phy->base, QCOM_USB_PHY_CFG0,
+ 				    CMN_CTRL_OVERRIDE_EN, CMN_CTRL_OVERRIDE_EN);
+ 
++
+ 	snps_eusb2_hsphy_write_mask(phy->base, QCOM_USB_PHY_UTMI_CTRL5, POR, POR);
+ 
+ 	snps_eusb2_hsphy_write_mask(phy->base, QCOM_USB_PHY_HS_PHY_CTRL_COMMON0,
+@@ -419,6 +421,11 @@ static int qcom_snps_eusb2_hsphy_init(struct phy *p)
+ 	/* set default parameters */
+ 	qcom_eusb2_default_parameters(phy);
+ 
++	pr_info("NUWAUSB phy tune-write c8=%08x c9=%08x cfg0=%08x\n",
++		 readl_relaxed(phy->base + QCOM_USB_PHY_CFG_CTRL_8),
++		 readl_relaxed(phy->base + QCOM_USB_PHY_CFG_CTRL_9),
++		 readl_relaxed(phy->base + QCOM_USB_PHY_CFG0));
++
+ 	snps_eusb2_hsphy_write_mask(phy->base, QCOM_USB_PHY_HS_PHY_CTRL2,
+ 				    USB2_SUSPEND_N_SEL | USB2_SUSPEND_N,
+ 				    USB2_SUSPEND_N_SEL | USB2_SUSPEND_N);
+@@ -473,6 +480,11 @@ static int snps_eusb2_hsphy_init(struct phy *p)
+ 		goto exit_repeater;
+ 	}
+ 
++	if (of_property_read_bool(p->dev.of_node, "qcom,keep-boot-config")) {
++		dev_info(&p->dev, "NUWA: keeping bootloader HS PHY configuration\n");
++		return 0;
++	}
++
+ 	ret = reset_control_assert(phy->phy_reset);
+ 	if (ret) {
+ 		dev_err(&p->dev, "failed to assert phy_reset: %d\n", ret);
+@@ -523,6 +535,59 @@ static const struct phy_ops snps_eusb2_hsphy_ops = {
+ 	.owner		= THIS_MODULE,
+ };
+ 
++/*
++ * nuwa bring-up diagnostics: dump the PHY registers on demand from userspace:
++ *
++ *	echo 1 > /sys/kernel/debug/nuwa_eusb2phy_dump
++ */
++static struct snps_eusb2_hsphy *nuwa_diag_phy;
++static struct device *nuwa_diag_phy_dev;
++
++static void nuwa_diag_phy_dump(struct snps_eusb2_hsphy *phy)
++{
++	void __iomem *base = phy->base;
++	u32 ctrl0, common0, ctrl2, ctrl8, ctrl9, cfg0, fsel, apb;
++	u32 lnst0, lnst1;
++
++	ctrl0 = readl_relaxed(base + QCOM_USB_PHY_UTMI_CTRL0);
++	common0 = readl_relaxed(base + QCOM_USB_PHY_HS_PHY_CTRL_COMMON0);
++	ctrl2 = readl_relaxed(base + QCOM_USB_PHY_HS_PHY_CTRL2);
++	ctrl8 = readl_relaxed(base + QCOM_USB_PHY_CFG_CTRL_8);
++	ctrl9 = readl_relaxed(base + QCOM_USB_PHY_CFG_CTRL_9);
++	cfg0 = readl_relaxed(base + QCOM_USB_PHY_CFG0);
++	fsel = readl_relaxed(base + QCOM_USB_PHY_FSEL_SEL);
++	apb = readl_relaxed(base + QCOM_USB_PHY_APB_ACCESS_STATUS);
++	lnst0 = readl_relaxed(base + 0x84);
++	lnst1 = readl_relaxed(base + 0x88);
++
++	dev_info(nuwa_diag_phy_dev, "NUWAUSB phy mode=%d c0=%08x c54=%08x c64=%08x\n",
++		 phy->mode, ctrl0, common0, ctrl2);
++	dev_info(nuwa_diag_phy_dev, "NUWAUSB phy c8=%08x c9=%08x 94=%08x b8=%08x\n",
++		 ctrl8, ctrl9, cfg0, fsel);
++	dev_info(nuwa_diag_phy_dev, "NUWAUSB phy apb=%08x ls84=%08x ls88=%08x\n",
++		 apb, lnst0, lnst1);
++	dev_info(nuwa_diag_phy_dev,
++		 "NUWAUSB phy vdd en=%d uv=%d vdda12 en=%d uv=%d rate=%lu\n",
++		 regulator_is_enabled(phy->vregs[0].consumer),
++		 regulator_get_voltage(phy->vregs[0].consumer),
++		 regulator_is_enabled(phy->vregs[1].consumer),
++		 regulator_get_voltage(phy->vregs[1].consumer),
++		 clk_get_rate(phy->ref_clk));
++}
++
++static ssize_t nuwa_diag_phy_write(struct file *file, const char __user *ubuf,
++				   size_t count, loff_t *ppos)
++{
++	if (nuwa_diag_phy)
++		nuwa_diag_phy_dump(nuwa_diag_phy);
++
++	return count;
++}
++
++static const struct file_operations nuwa_diag_phy_fops = {
++	.write	= nuwa_diag_phy_write,
++};
++
+ static int snps_eusb2_hsphy_probe(struct platform_device *pdev)
+ {
+ 	struct device *dev = &pdev->dev;
+@@ -603,6 +668,12 @@ static int snps_eusb2_hsphy_probe(struct platform_device *pdev)
+ 	if (IS_ERR(phy_provider))
+ 		return PTR_ERR(phy_provider);
+ 
++	nuwa_diag_phy = phy;
++	nuwa_diag_phy_dev = dev;
++	if (debugfs_initialized())
++		debugfs_create_file("nuwa_eusb2phy_dump", 0200, NULL, NULL,
++				    &nuwa_diag_phy_fops);
++
+ 	return 0;
+ }
+ 
+diff --git a/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c b/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c
+index efeec4709a15..b34e0a168780 100644
+--- a/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c
++++ b/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c
+@@ -3,6 +3,7 @@
+  * Copyright (c) 2023, Linaro Limited
+  */
+ 
++#include <linux/debugfs.h>
+ #include <linux/module.h>
+ #include <linux/platform_device.h>
+ #include <linux/regulator/consumer.h>
+@@ -138,6 +139,34 @@ static int eusb2_repeater_init_vregs(struct eusb2_repeater *rptr)
+ 	return devm_regulator_bulk_get(dev, num, rptr->vregs);
+ }
+ 
++static int eusb2_repeater_apply_param_override(struct eusb2_repeater *rptr,
++						const char *prop)
++{
++	struct device_node *np = rptr->dev->of_node;
++	const __be32 *data;
++	int len, n, i;
++
++	data = of_get_property(np, prop, &len);
++	if (!data)
++		return 0;
++
++	if (len < 8 || len % 8) {
++		dev_warn(rptr->dev, "%s: bad length %d\n", prop, len);
++		return -EINVAL;
++	}
++
++	n = len / 8;
++	dev_info(rptr->dev, "applying %d %s overrides\n", n, prop);
++	for (i = 0; i < n; i++) {
++		u32 val = be32_to_cpu(data[i * 2]);
++		u32 reg = be32_to_cpu(data[i * 2 + 1]);
++
++		regmap_write(rptr->regmap, rptr->base + reg, val);
++	}
++
++	return 0;
++}
++
+ static int eusb2_repeater_init(struct phy *phy)
+ {
+ 	struct eusb2_repeater *rptr = phy_get_drvdata(phy);
+@@ -154,6 +183,11 @@ static int eusb2_repeater_init(struct phy *phy)
+ 	if (ret)
+ 		return ret;
+ 
++	if (of_property_read_bool(np, "qcom,keep-boot-config")) {
++		dev_info(rptr->dev, "NUWA: keeping bootloader repeater configuration\n");
++		return 0;
++	}
++
+ 	regmap_write(regmap, base + EUSB2_EN_CTL1, EUSB2_RPTR_EN);
+ 
+ 	/* Write registers from init table */
+@@ -183,6 +217,9 @@ static int eusb2_repeater_init(struct phy *phy)
+ 		}
+ 	}
+ 
++	/* Board-specific full tuning sequence (downstream DT binding) */
++	eusb2_repeater_apply_param_override(rptr, "qcom,param-override-seq");
++
+ 	/* Wait for status OK */
+ 	ret = regmap_read_poll_timeout(regmap, base + EUSB2_RPTR_STATUS, poll_val,
+ 				       poll_val & RPTR_OK, 10, 5);
+@@ -199,6 +236,9 @@ static int eusb2_repeater_set_mode(struct phy *phy,
+ 	struct regmap *regmap = rptr->regmap;
+ 	u32 base = rptr->base;
+ 
++	if (of_property_read_bool(rptr->dev->of_node, "qcom,keep-boot-config"))
++		return 0;
++
+ 	switch (mode) {
+ 	case PHY_MODE_USB_HOST:
+ 		/*
+@@ -208,6 +248,8 @@ static int eusb2_repeater_set_mode(struct phy *phy,
+ 		 */
+ 		regmap_write(regmap, base + EUSB2_FORCE_EN_5, F_CLK_19P2M_EN);
+ 		regmap_write(regmap, base + EUSB2_FORCE_VAL_5, V_CLK_19P2M_EN);
++		eusb2_repeater_apply_param_override(rptr,
++					    "qcom,param-override-seq-host");
+ 		break;
+ 	case PHY_MODE_USB_DEVICE:
+ 		/*
+@@ -218,6 +260,8 @@ static int eusb2_repeater_set_mode(struct phy *phy,
+ 		 */
+ 		regmap_write(regmap, base + EUSB2_FORCE_EN_5, 0);
+ 		regmap_write(regmap, base + EUSB2_FORCE_VAL_5, 0);
++		eusb2_repeater_apply_param_override(rptr,
++						 "qcom,param-override-seq");
+ 		break;
+ 	default:
+ 		return -EINVAL;
+@@ -240,6 +284,51 @@ static const struct phy_ops eusb2_repeater_ops = {
+ 	.owner		= THIS_MODULE,
+ };
+ 
++/*
++ * nuwa bring-up diagnostics: dump the repeater registers on demand:
++ *
++ *	echo 1 > /sys/kernel/debug/nuwa_eusb2rptr_dump
++ */
++static struct eusb2_repeater *nuwa_diag_rptr;
++
++static void nuwa_diag_rptr_dump(struct eusb2_repeater *rptr)
++{
++	unsigned int status = 0, en = 0, force_en = 0, force_val = 0;
++	unsigned int tune[12] = { 0 };
++	int i;
++
++	regmap_read(rptr->regmap, rptr->base + EUSB2_RPTR_STATUS, &status);
++	regmap_read(rptr->regmap, rptr->base + EUSB2_EN_CTL1, &en);
++	regmap_read(rptr->regmap, rptr->base + EUSB2_FORCE_EN_5, &force_en);
++	regmap_read(rptr->regmap, rptr->base + EUSB2_FORCE_VAL_5, &force_val);
++	for (i = 0; i < 12; i++)
++		regmap_read(rptr->regmap,
++			    rptr->base + EUSB2_TUNE_USB2_CROSSOVER + i,
++			    &tune[i]);
++
++	dev_info(rptr->dev, "NUWAUSB rptr mode=%d st=%02x en=%02x fe=%02x fv=%02x\n",
++		 rptr->mode, status, en, force_en, force_val);
++	dev_info(rptr->dev,
++		 "NUWAUSB rptr 50=%02x 51=%02x 52=%02x 53=%02x 54=%02x 55=%02x\n",
++		 tune[0], tune[1], tune[2], tune[3], tune[4], tune[5]);
++	dev_info(rptr->dev,
++		 "NUWAUSB rptr 56=%02x 57=%02x 58=%02x 59=%02x 5a=%02x 5b=%02x\n",
++		 tune[6], tune[7], tune[8], tune[9], tune[10], tune[11]);
++}
++
++static ssize_t nuwa_diag_rptr_write(struct file *file, const char __user *ubuf,
++				    size_t count, loff_t *ppos)
++{
++	if (nuwa_diag_rptr)
++		nuwa_diag_rptr_dump(nuwa_diag_rptr);
++
++	return count;
++}
++
++static const struct file_operations nuwa_diag_rptr_fops = {
++	.write	= nuwa_diag_rptr_write,
++};
++
+ static int eusb2_repeater_probe(struct platform_device *pdev)
+ {
+ 	struct eusb2_repeater *rptr;
+@@ -288,6 +377,11 @@ static int eusb2_repeater_probe(struct platform_device *pdev)
+ 	if (IS_ERR(phy_provider))
+ 		return PTR_ERR(phy_provider);
+ 
++	nuwa_diag_rptr = rptr;
++	if (debugfs_initialized())
++		debugfs_create_file("nuwa_eusb2rptr_dump", 0200, NULL, NULL,
++				    &nuwa_diag_rptr_fops);
++
+ 	return 0;
+ }
+ 
+diff --git a/drivers/usb/dwc3/core.c b/drivers/usb/dwc3/core.c
+index fd5c2cd36c59..85e6c5abcaaf 100644
+--- a/drivers/usb/dwc3/core.c
++++ b/drivers/usb/dwc3/core.c
+@@ -9,6 +9,7 @@
+  */
+ 
+ #include <linux/clk.h>
++#include <linux/debugfs.h>
+ #include <linux/version.h>
+ #include <linux/module.h>
+ #include <linux/kernel.h>
+@@ -575,6 +576,14 @@ int dwc3_event_buffers_setup(struct dwc3 *dwc)
+ 	/* Clear any stale event */
+ 	reg = dwc3_readl(dwc, DWC3_GEVNTCOUNT(0));
+ 	dwc3_writel(dwc, DWC3_GEVNTCOUNT(0), reg);
++
++	dev_info(dwc->dev,
++		 "NUWAUSB evbuf: dma=%pad len=%u ADRLO=%08x ADRHI=%08x SIZ=%08x CNT=%08x\n",
++		 &evt->dma, evt->length,
++		 dwc3_readl(dwc, DWC3_GEVNTADRLO(0)),
++		 dwc3_readl(dwc, DWC3_GEVNTADRHI(0)),
++		 dwc3_readl(dwc, DWC3_GEVNTSIZ(0)),
++		 dwc3_readl(dwc, DWC3_GEVNTCOUNT(0)));
+ 	return 0;
+ }
+ 
+@@ -630,6 +639,11 @@ static void dwc3_cache_hwparams(struct dwc3 *dwc)
+ 
+ 	if (DWC3_IP_IS(DWC32))
+ 		parms->hwparams9 = dwc3_readl(dwc, DWC3_GHWPARAMS9);
++
++	dev_info(dwc->dev,
++		 "NUWAUSB version=%08x hwparams0=%08x hwparams1=%08x hwparams3=%08x\n",
++		 dwc3_readl(dwc, DWC3_GSNPSID),
++		 parms->hwparams0, parms->hwparams1, parms->hwparams3);
+ }
+ 
+ static void dwc3_config_soc_bus(struct dwc3 *dwc)
+@@ -2273,6 +2287,108 @@ static void dwc3_get_usb_power_supply(struct dwc3 *dwc)
+ 	spin_unlock_irqrestore(&dwc->lock, flags);
+ }
+ 
++/*
++ * nuwa bring-up diagnostics: dump the controller and EP0 TRB state on demand
++ * from userspace:
++ *
++ *	echo 1 > /sys/kernel/debug/nuwa_dwc3_dump
++ *
++ * Every line is prefixed with NUWAUSB so the diag init can grep it.
++ */
++static struct dwc3 *nuwa_diag_dwc;
++
++static void nuwa_diag_dwc3_dump(struct dwc3 *dwc)
++{
++	u32 gctl, dcfg, dctl, dsts, g2, g3, evcnt, evsiz;
++	int i;
++
++	gctl = dwc3_readl(dwc, DWC3_GCTL);
++	dcfg = dwc3_readl(dwc, DWC3_DCFG);
++	dctl = dwc3_readl(dwc, DWC3_DCTL);
++	dsts = dwc3_readl(dwc, DWC3_DSTS);
++	g2 = dwc3_readl(dwc, DWC3_GUSB2PHYCFG(0));
++	g3 = dwc3_readl(dwc, DWC3_GUSB3PIPECTL(0));
++	evcnt = dwc3_readl(dwc, DWC3_GEVNTCOUNT(0));
++	evsiz = dwc3_readl(dwc, DWC3_GEVNTSIZ(0));
++
++	dev_info(dwc->dev, "NUWAUSB dwc3 gctl=%08x dcfg=%08x dctl=%08x\n",
++		 gctl, dcfg, dctl);
++	dev_info(dwc->dev, "NUWAUSB dwc3 dsts=%08x spd=%u lkst=%u hlt=%u susp=%u\n",
++		 dsts, dsts & DWC3_DSTS_CONNECTSPD,
++		 DWC3_DSTS_USBLNKST(dsts), !!(dsts & DWC3_DSTS_DEVCTRLHLT),
++		 !!(g2 & DWC3_GUSB2PHYCFG_SUSPHY));
++	dev_info(dwc->dev, "NUWAUSB dwc3 g2=%08x g3=%08x evc=%08x evs=%08x\n",
++		 g2, g3, evcnt, evsiz);
++
++	if (dwc->ep0_trb) {
++		for (i = 0; i < 2; i++) {
++			struct dwc3_trb *trb = &dwc->ep0_trb[i];
++
++			dev_info(dwc->dev,
++				 "NUWAUSB dwc3 t%d=%08x %08x %08x %08x hwo=%u\n",
++				 i, trb->bpl, trb->bph, trb->size, trb->ctrl,
++				 !!(trb->ctrl & DWC3_TRB_CTRL_HWO));
++		}
++	}
++
++	dev_info(dwc->dev, "NUWAUSB dwc3 ep0 st=%d nx=%d lk=%d pu=%d\n",
++		 dwc->ep0state, dwc->ep0_next_event, dwc->link_state,
++		 dwc->pullups_connected);
++
++	if (dwc->eps[0] && dwc->eps[1])
++		dev_info(dwc->dev,
++			 "NUWAUSB dwc3 fl0=%08x ri0=%u fl1=%08x ri1=%u\n",
++			 dwc->eps[0]->flags, dwc->eps[0]->resource_index,
++			 dwc->eps[1]->flags, dwc->eps[1]->resource_index);
++
++	dev_info(dwc->dev, "NUWAUSB dwc3 dc0=%08x dc1=%08x\n",
++		 dwc3_readl(dwc, DWC3_DEPCMD(0)),
++		 dwc3_readl(dwc, DWC3_DEPCMD(1)));
++
++	{
++		extern u32 nuwa_diag_evt_cnt[9][16];
++		int e;
++
++		for (e = 0; e < 2; e++)
++			dev_info(dwc->dev,
++				 "NUWAUSB evct ep%d %u %u %u %u %u %u %u %u\n", e,
++				 nuwa_diag_evt_cnt[e][0], nuwa_diag_evt_cnt[e][1],
++				 nuwa_diag_evt_cnt[e][2], nuwa_diag_evt_cnt[e][3],
++				 nuwa_diag_evt_cnt[e][4], nuwa_diag_evt_cnt[e][5],
++				 nuwa_diag_evt_cnt[e][6], nuwa_diag_evt_cnt[e][7]);
++		dev_info(dwc->dev,
++			 "NUWAUSB evct dev %u %u %u %u %u %u %u %u\n",
++			 nuwa_diag_evt_cnt[8][0], nuwa_diag_evt_cnt[8][1],
++			 nuwa_diag_evt_cnt[8][2], nuwa_diag_evt_cnt[8][3],
++			 nuwa_diag_evt_cnt[8][4], nuwa_diag_evt_cnt[8][5],
++			 nuwa_diag_evt_cnt[8][6], nuwa_diag_evt_cnt[8][7]);
++	}
++}
++
++static ssize_t nuwa_diag_dwc3_write(struct file *file, const char __user *ubuf,
++				    size_t count, loff_t *ppos)
++{
++	if (nuwa_diag_dwc)
++		nuwa_diag_dwc3_dump(nuwa_diag_dwc);
++
++	return count;
++}
++
++static const struct file_operations nuwa_diag_dwc3_fops = {
++	.write	= nuwa_diag_dwc3_write,
++};
++
++static void nuwa_diag_dwc3_register(struct dwc3 *dwc)
++{
++	nuwa_diag_dwc = dwc;
++
++	if (!debugfs_initialized())
++		return;
++
++	debugfs_create_file("nuwa_dwc3_dump", 0200, NULL, NULL,
++			    &nuwa_diag_dwc3_fops);
++}
++
+ int dwc3_core_probe(const struct dwc3_probe_data *data)
+ {
+ 	struct dwc3		*dwc = data->dwc;
+@@ -2418,6 +2534,8 @@ int dwc3_core_probe(const struct dwc3_probe_data *data)
+ 
+ 	dma_set_max_seg_size(dev, UINT_MAX);
+ 
++	nuwa_diag_dwc3_register(dwc);
++
+ 	return 0;
+ 
+ err_exit_debugfs:
+diff --git a/drivers/usb/dwc3/dwc3-qcom.c b/drivers/usb/dwc3/dwc3-qcom.c
+index ac68b4218b56..7064d4685894 100644
+--- a/drivers/usb/dwc3/dwc3-qcom.c
++++ b/drivers/usb/dwc3/dwc3-qcom.c
+@@ -7,6 +7,7 @@
+ #include <linux/io.h>
+ #include <linux/of.h>
+ #include <linux/clk.h>
++#include <linux/debugfs.h>
+ #include <linux/irq.h>
+ #include <linux/of_clk.h>
+ #include <linux/module.h>
+@@ -607,6 +608,44 @@ static struct dwc3_glue_ops dwc3_qcom_glue_ops = {
+ 	.pre_run_stop	= dwc3_qcom_run_stop_notifier,
+ };
+ 
++/*
++ * nuwa bring-up diagnostics: dump the QSCRATCH block on demand:
++ *
++ *	echo 1 > /sys/kernel/debug/nuwa_qscratch_dump
++ */
++static struct dwc3_qcom *nuwa_diag_qcom;
++
++static void nuwa_diag_qscratch_dump(struct dwc3_qcom *qcom)
++{
++	void __iomem *q = qcom->qscratch_base;
++	u32 hs_phy_ctrl;
++
++	hs_phy_ctrl = readl(q + QSCRATCH_HS_PHY_CTRL);
++
++	dev_info(qcom->dev, "NUWAUSB qscr 00=%08x 04=%08x 08=%08x 0c=%08x\n",
++		 readl(q + 0x00), readl(q + 0x04), readl(q + 0x08), readl(q + 0x0c));
++	dev_info(qcom->dev, "NUWAUSB qscr 10=%08x 14=%08x 18=%08x 1c=%08x\n",
++		 hs_phy_ctrl, readl(q + 0x14), readl(q + 0x18), readl(q + 0x1c));
++	dev_info(qcom->dev, "NUWAUSB qscr 20=%08x 24=%08x role=%d vbus=%u sess=%u\n",
++		 readl(q + 0x20), readl(q + 0x24), qcom->current_role,
++		 !!(hs_phy_ctrl & UTMI_OTG_VBUS_VALID),
++		 !!(hs_phy_ctrl & SW_SESSVLD_SEL));
++}
++
++static ssize_t nuwa_diag_qscratch_write(struct file *file,
++					const char __user *ubuf,
++					size_t count, loff_t *ppos)
++{
++	if (nuwa_diag_qcom)
++		nuwa_diag_qscratch_dump(nuwa_diag_qcom);
++
++	return count;
++}
++
++static const struct file_operations nuwa_diag_qscratch_fops = {
++	.write	= nuwa_diag_qscratch_write,
++};
++
+ static int dwc3_qcom_probe(struct platform_device *pdev)
+ {
+ 	struct dwc3_probe_data	probe_data = {};
+@@ -720,6 +759,11 @@ static int dwc3_qcom_probe(struct platform_device *pdev)
+ 
+ 	qcom->is_suspended = false;
+ 
++	nuwa_diag_qcom = qcom;
++	if (debugfs_initialized())
++		debugfs_create_file("nuwa_qscratch_dump", 0200, NULL, NULL,
++				    &nuwa_diag_qscratch_fops);
++
+ 	return 0;
+ 
+ remove_core:
+diff --git a/drivers/usb/dwc3/ep0.c b/drivers/usb/dwc3/ep0.c
+index 46a34c4a046b..55bdcc1cb05f 100644
+--- a/drivers/usb/dwc3/ep0.c
++++ b/drivers/usb/dwc3/ep0.c
+@@ -45,6 +45,10 @@ static void dwc3_ep0_prepare_one_trb(struct dwc3_ep *dep,
+ 	if (chain)
+ 		dep->trb_enqueue++;
+ 
++	dev_info(dwc->dev,
++		 "NUWAUSB ep0 trb buf=%pad len=%u type=%08x enq=%d\n",
++		 &buf_dma, len, type, dep->trb_enqueue);
++
+ 	trb->bpl = lower_32_bits(buf_dma);
+ 	trb->bph = upper_32_bits(buf_dma);
+ 	trb->size = len;
+@@ -68,8 +72,12 @@ static int dwc3_ep0_start_trans(struct dwc3_ep *dep)
+ 	struct dwc3			*dwc;
+ 	int				ret;
+ 
+-	if (dep->flags & DWC3_EP_TRANSFER_STARTED)
++	if (dep->flags & DWC3_EP_TRANSFER_STARTED) {
++		dev_info(dep->dwc->dev,
++			 "NUWAUSB ep0 start_trans dep=%d SKIPPED fl=%08x\n",
++			 dep->number, dep->flags);
+ 		return 0;
++	}
+ 
+ 	dwc = dep->dwc;
+ 
+@@ -78,6 +86,10 @@ static int dwc3_ep0_start_trans(struct dwc3_ep *dep)
+ 	params.param1 = lower_32_bits(dwc->ep0_trb_addr);
+ 
+ 	ret = dwc3_send_gadget_ep_cmd(dep, DWC3_DEPCMD_STARTTRANSFER, &params);
++	dev_info(dwc->dev,
++		 "NUWAUSB ep0 start_trans dep=%d ret=%d trb=%pad started=%u\n",
++		 dep->number, ret, &dwc->ep0_trb_addr,
++		 !!(dep->flags & DWC3_EP_TRANSFER_STARTED));
+ 	if (ret < 0)
+ 		return ret;
+ 
+@@ -230,6 +242,9 @@ void dwc3_ep0_stall_and_restart(struct dwc3 *dwc)
+ {
+ 	struct dwc3_ep		*dep;
+ 
++	dev_info(dwc->dev, "NUWAUSB ep0 STALL (state=%d conn=%d)\n",
++		 dwc->ep0state, dwc->connected);
++
+ 	/* reinitialize physical ep1 */
+ 	dep = dwc->eps[1];
+ 	dep->flags &= DWC3_EP_RESOURCE_ALLOCATED;
+@@ -839,6 +854,13 @@ static void dwc3_ep0_inspect_setup(struct dwc3 *dwc,
+ 	int ret = -EINVAL;
+ 	u32 len;
+ 
++	dev_info(dwc->dev,
++		 "NUWAUSB setup bm=%02x br=%02x wv=%04x wi=%04x wl=%04x conn=%d drv=%d soft=%d\n",
++		 ctrl->bRequestType, ctrl->bRequest,
++		 le16_to_cpu(ctrl->wValue), le16_to_cpu(ctrl->wIndex),
++		 le16_to_cpu(ctrl->wLength), dwc->connected,
++		 !!dwc->gadget_driver, dwc->softconnect);
++
+ 	if (!dwc->gadget_driver || !dwc->softconnect || !dwc->connected)
+ 		goto out;
+ 
+@@ -892,6 +914,9 @@ static void dwc3_ep0_complete_data(struct dwc3 *dwc,
+ 		return;
+ 
+ 	status = DWC3_TRB_SIZE_TRBSTS(trb->size);
++	dev_info(dwc->dev,
++		 "NUWAUSB ep0 complete_data trbsize=%08x sts=%u\n",
++		 trb->size, status);
+ 	if (status == DWC3_TRBSTS_SETUP_PENDING) {
+ 		dwc->setup_packet_pending = true;
+ 		if (r)
+@@ -970,6 +995,9 @@ static void dwc3_ep0_xfer_complete(struct dwc3 *dwc,
+ {
+ 	struct dwc3_ep		*dep = dwc->eps[event->endpoint_number];
+ 
++	dev_info(dwc->dev, "NUWAUSB ep0 xfercomplete ep=%u prev_state=%d\n",
++		 event->endpoint_number, dwc->ep0state);
++
+ 	dep->flags &= ~DWC3_EP_TRANSFER_STARTED;
+ 	dep->resource_index = 0;
+ 	dwc->setup_packet_pending = false;
+@@ -998,6 +1026,10 @@ static void __dwc3_ep0_do_control_data(struct dwc3 *dwc,
+ 	int			ret;
+ 
+ 	req->direction = !!dep->number;
++	dev_info(dwc->dev,
++		 "NUWAUSB ep0 do_data dep=%d len=%u dir=%d state=%d\n",
++		 dep->number, req->request.length, req->direction,
++		 dwc->ep0state);
+ 
+ 	if (req->request.length == 0) {
+ 		if (!req->direction)
+@@ -1163,6 +1195,9 @@ static void dwc3_ep0_xfernotready(struct dwc3 *dwc,
+ 		 * Phase we already have started and issue SetStall on the
+ 		 * control endpoint.
+ 		 */
++		dev_info(dwc->dev,
++			 "NUWAUSB nrdy DATA expect_in=%d ep=%u\n",
++			 dwc->ep0_expect_in, event->endpoint_number);
+ 		if (dwc->ep0_expect_in != event->endpoint_number) {
+ 			struct dwc3_ep	*dep = dwc->eps[dwc->ep0_expect_in];
+ 
+diff --git a/drivers/usb/dwc3/gadget.c b/drivers/usb/dwc3/gadget.c
+index ee837235630a..998525165d5f 100644
+--- a/drivers/usb/dwc3/gadget.c
++++ b/drivers/usb/dwc3/gadget.c
+@@ -441,6 +441,11 @@ int dwc3_send_gadget_ep_cmd(struct dwc3_ep *dep, unsigned int cmd,
+ 
+ 		if (ret != -ETIMEDOUT)
+ 			dwc3_gadget_ep_get_transfer_index(dep);
++
++		dev_info(dwc->dev,
++			 "NUWAUSB epcmd ep=%d ret=%d status=%d ri=%u fl=%08x\n",
++			 dep->number, ret, cmd_status, dep->resource_index,
++			 dep->flags);
+ 	}
+ 
+ 	if (DWC3_DEPCMD_CMD(cmd) == DWC3_DEPCMD_ENDTRANSFER &&
+@@ -2817,6 +2822,18 @@ static int dwc3_gadget_soft_connect(struct dwc3 *dwc)
+ 	return dwc3_gadget_run_stop(dwc, true);
+ }
+ 
++static void nuwa_usb_dump_regs(struct dwc3 *dwc, const char *tag)
++{
++	dev_info(dwc->dev,
++		 "NUWAUSB %s: runstop=%u halt=%u DCTL=%08x DSTS=%08x GEVNTCNT=%08x\n",
++		 tag,
++		 !!(dwc3_readl(dwc, DWC3_DCTL) & DWC3_DCTL_RUN_STOP),
++		 !!(dwc3_readl(dwc, DWC3_DSTS) & DWC3_DSTS_DEVCTRLHLT),
++		 dwc3_readl(dwc, DWC3_DCTL),
++		 dwc3_readl(dwc, DWC3_DSTS),
++		 dwc3_readl(dwc, DWC3_GEVNTCOUNT(0)));
++}
++
+ static int dwc3_gadget_pullup(struct usb_gadget *g, int is_on)
+ {
+ 	struct dwc3		*dwc = gadget_to_dwc(g);
+@@ -2826,6 +2843,8 @@ static int dwc3_gadget_pullup(struct usb_gadget *g, int is_on)
+ 
+ 	dwc->softconnect = is_on;
+ 
++	nuwa_usb_dump_regs(dwc, is_on ? "pullup-on-entry" : "pullup-off-entry");
++
+ 	/*
+ 	 * Avoid issuing a runtime resume if the device is already in the
+ 	 * suspended state during gadget disconnect.  DWC3 gadget was already
+@@ -2865,6 +2884,8 @@ static int dwc3_gadget_pullup(struct usb_gadget *g, int is_on)
+ 		ret = dwc3_gadget_soft_connect(dwc);
+ 	mutex_unlock(&dwc->connect_mutex);
+ 
++	nuwa_usb_dump_regs(dwc, is_on ? "pullup-on-done" : "pullup-off-done");
++
+ 	pm_runtime_put(dwc->dev);
+ 
+ 	return ret;
+@@ -4145,6 +4166,7 @@ static void dwc3_gadget_disconnect_interrupt(struct dwc3 *dwc)
+ {
+ 	int			reg;
+ 
++	dev_info(dwc->dev, "NUWAUSB disconnect irq\n");
+ 	dwc->suspended = false;
+ 
+ 	dwc3_gadget_set_link_state(dwc, DWC3_LINK_STATE_RX_DET);
+@@ -4178,6 +4200,7 @@ static void dwc3_gadget_reset_interrupt(struct dwc3 *dwc)
+ {
+ 	u32			reg;
+ 
++	dev_info(dwc->dev, "NUWAUSB reset irq\n");
+ 	dwc->suspended = false;
+ 
+ 	/* The controller is recovered. */
+@@ -4264,12 +4287,16 @@ static void dwc3_gadget_conndone_interrupt(struct dwc3 *dwc)
+ 	u8			lanes = 1;
+ 	u8			speed;
+ 
++	dev_info(dwc->dev, "NUWAUSB conndone irq (softconnect=%d)\n",
++		 dwc->softconnect);
++
+ 	if (!dwc->softconnect)
+ 		return;
+ 
+ 	reg = dwc3_readl(dwc, DWC3_DSTS);
+ 	speed = reg & DWC3_DSTS_CONNECTSPD;
+ 	dwc->speed = speed;
++	dev_info(dwc->dev, "NUWAUSB conndone speed=%u dsts=%08x\n", speed, reg);
+ 
+ 	if (DWC3_IP_IS(DWC32))
+ 		lanes = DWC3_DSTS_CONNLANES(reg) + 1;
+@@ -4602,6 +4629,8 @@ static void dwc3_process_event_entry(struct dwc3 *dwc,
+ 		dev_err(dwc->dev, "UNKNOWN IRQ type %d\n", event->raw);
+ }
+ 
++u32 nuwa_diag_evt_cnt[9][16];
++
+ static irqreturn_t dwc3_process_event_buf(struct dwc3_event_buffer *evt)
+ {
+ 	struct dwc3 *dwc = evt->dwc;
+@@ -4615,9 +4644,30 @@ static irqreturn_t dwc3_process_event_buf(struct dwc3_event_buffer *evt)
+ 
+ 	while (left > 0) {
+ 		union dwc3_event event;
++		static int nuwa_evt_no;
+ 
+ 		event.raw = *(u32 *) (evt->cache + evt->lpos);
+ 
++		if (event.type.is_devspec)
++			nuwa_diag_evt_cnt[8][event.devt.type & 0xf]++;
++		else
++			nuwa_diag_evt_cnt[event.depevt.endpoint_number & 7]
++					  [event.depevt.endpoint_event & 0xf]++;
++
++		if (nuwa_evt_no < 150) {
++			nuwa_evt_no++;
++			/* endpoint events are already reported by the ep0/ep
++			 * instrumentation; keep only device events (reset,
++			 * connect-done, suspend) to keep the console short.
++			 */
++			if (event.type.is_devspec &&
++			    event.type.type == DWC3_EVENT_TYPE_DEV)
++				dev_info(dwc->dev,
++					 "NUWAUSB ev dev code=%u info=%u\n",
++					 event.devt.type,
++					 event.devt.event_info);
++		}
++
+ 		dwc3_process_event_entry(dwc, &event);
+ 
+ 		/*

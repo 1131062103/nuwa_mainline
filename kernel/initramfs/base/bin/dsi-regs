@@ -1,0 +1,29 @@
+#!/bin/busybox sh
+# dsi-regs: dump the live DSI0 controller + PHY registers (SM8550).
+# DSI0 ctrl @0xae94000 (6G io_offset +4), PHY @0xae95000.
+BB=/bin/busybox
+rd() { printf '%-18s %s\n' "$1" "$($BB devmem "$2" 32 2>&1)"; }
+
+echo "===== DSI0 controller (0xae94004 base) ====="
+rd CTRL              0xae94004
+rd STATUS0           0xae94008
+rd CMD_DMA_CTRL      0xae9403c
+rd ACK_ERR_STATUS    0xae94068
+rd RDBK_DATA0        0xae9406c
+rd RDBK_DATA1        0xae94070
+rd RDBK_DATA2        0xae94074
+rd RDBK_DATA3        0xae94078
+rd LANE_CTRL         0xae940ac
+rd TIMEOUT_STATUS    0xae940c0
+rd ERR_INT_MASK0     0xae9410c
+rd CLK_CTRL          0xae9411c
+rd CMD_MDP_CTRL2     0xae941b8
+rd RDBK_DATA_CTRL    0xae941d4
+
+echo "===== DSI0 PHY (0xae95000) 0x00-0x7c ====="
+i=0
+while [ $i -lt 128 ]; do
+	a=$(printf '0x%x' $((0xae95000 + i)))
+	printf '0x%02x: %s\n' $i "$($BB devmem "$a" 32 2>&1)"
+	i=$((i + 4))
+done

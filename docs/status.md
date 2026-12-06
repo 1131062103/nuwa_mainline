@@ -1,0 +1,98 @@
+# 状态（2026-12-06）
+
+## 已验证
+
+### 存储、分区、rootfs
+
+- GPT 改造后 Android A 槽可正常启动，`userdata` 128 GiB。
+- `linux` 分区 ext4 可读写；`switch_root` 到 Fedora 45 成功。
+- ESP 为 4 KiB 扇区 FAT32，UniXNU 能读取菜单和内核。
+- `boot_b` 直启 Fedora 已连续验证多次；B 槽重试计数可用 fastboot 重置。
+
+### boot-dev
+
+- header v4 的 `Image.gz` 能被 MIUI 14 的 ABL 启动。
+- 内建主线 DTB；UFS、ext4、USB NCM、telnet/HTTP、SSH 可用。
+- 原生 DRM 面板、触控、GPU/Orbital 有阶段性成果；冷启动和长期稳定性仍需验证。
+- Wi-Fi 是 WCN7850 / ath12k（不是 ath11k），5 GHz、WPA、DHCP、固定 MAC 已验证。
+
+### uefi-dev
+
+- 完整链路已验证：ABL → Mu UEFI → UniXNU → ESP 内核 → Fedora 45。
+- systemd `running`，无失败单元；67 个 Fedora 模块加载；Wi-Fi ath12k 固件加载。
+- USB NCM `usb0` = 192.168.42.1，SSH 可用；USB 设备名为 `nuwa linux`。
+- 必需参数：`iommu.passthrough=0`、`msm.modeset=0`、
+  `initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init`、`fbcon=font:TER16x32`。
+- 显示为 efifb 1440x2000；msm/DPU/DSI 尚未在 UEFI 路线接管。
+
+## 已知缺口
+
+按对日常使用的影响排序：
+
+1. **音频**：ADSP/topology/codec 还没完整打通。
+2. **suspend**：`deep` 从未实测；唤醒后的显示、触摸、Wi-Fi、充电都未知。
+3. **RTC/时间**：休眠/重启后的时间同步仍需系统服务兜底。
+4. **传感器**：`lsm6dso` 在 `spi1.0` 未绑定；没有自动亮度/旋转。
+5. **蓝牙**：没有 hci 节点，固件和 DT 未配齐。
+6. **振动、NFC**：驱动未绑定。
+7. **相机**：CAMSS、CCI、sensor 驱动缺失。
+8. **Modem/GNSS**：不能通话、短信、移动数据、定位；这是最大的剩余工程。
+9. **Type-C/充电稳定性**：UCSI 重置超时、`fsa4480` 报错、PD/快充未验证。
+10. **B 槽重试计数**：仍是定时炸弹；没有 systemd 服务写 bootloader control block。
+11. **模块 ABI**：部分本地模块和旧内核硬绑；重编内核后需要重编模块。
+12. **UEFI 显示**：仍借用 Mu 的 framebuffer，没有 DRM 接管。
+13. **上游化**：面板、DSI、UFS DTS 和 USB PHY 调参仍是本地补丁。
+
+## 未验证/不在本仓库范围
+
+- Windows on ARM、macOS/XNU。
+- Android 与 Linux 同时运行的虚拟化方案。
+- 完整的发行版安装器/OTA/回滚通道。
+
+## 上机检查清单
+
+手机连接后先确认状态，再刷写：
+
+```sh
+adb devices
+fastboot devices
+fastboot getvar current-slot
+fastboot getvar slot-retry-count:b
+fastboot getvar partition-size:linux
+fastboot getvar partition-size:boot_b
+```
+
+### boot-dev 检查
+
+```sh
+./build.sh verify
+fastboot boot out/boot/nuwa-boot-*.img     # 只内存启动
+# 看到内核日志并进入 Fedora 后，再决定是否 flash boot_b
+```
+
+判定：
+
+- 屏幕出现 `NUWA rootfs: waiting for /dev/sda33`，随后 `switch_root`。
+- `ssh root@192.168.42.1` 可登录，`uname -r` 为 `7.3.0-sm8550`。
+- `systemctl --failed` 为空，`ip addr show usb0` 为 192.168.42.1。
+
+### uefi-dev 检查
+
+```sh
+fastboot boot uefi/firmware/Mu-nuwa-*.img
+# UniXNU 菜单 10 秒后默认进 Fedora；或选 plain 诊断项
+```
+
+判定：
+
+- 屏幕有 UniXNU 菜单，内核启动参数包含 `iommu.passthrough=0`。
+- `ssh root@192.168.42.1` 可登录，`cat /proc/cmdline` 与 `uefi/config/unixnu.toml` 一致。
+- `systemctl --failed` 为空；`dmesg | grep -i ath12k` 无固件加载失败。
+
+## 实机证据（归档）
+
+- UEFI Fedora 快照：原工程 `uefi-dev/artifacts/uefi-fedora-20261206/`。
+- 面板/GPU/Wi-Fi/USB 调试记录：原工程 `boot方案归档/`。
+- 分区改造和 B 槽验证：原工程 `分区改造/`。
+
+本仓库只保留可维护的结论、配置和补丁，不复制整段历史日志。

@@ -1,0 +1,37 @@
+sector size: 4096
+header LBA 1, backup LBA 124331007, entries 128 x 128
+  1 switch                     6           7          2    0.000 GiB
+  2 ssd                        8          15          8    0.000 GiB
+  3 dbg                       16          23          8    0.000 GiB
+  4 bk01                      24          31          8    0.000 GiB
+  5 bk02                      32          63         32    0.000 GiB
+  6 bk03                      64         127         64    0.000 GiB
+  7 bk04                     128         255        128    0.000 GiB
+  8 keystore                 256         383        128    0.000 GiB
+  9 frp                      384         511        128    0.000 GiB
+ 10 countrycode              512        1023        512    0.002 GiB
+ 11 misc                    1024        2047       1024    0.004 GiB
+ 12 bk05                    2048        4095       2048    0.008 GiB
+ 13 logfs                   4096        6143       2048    0.008 GiB
+ 14 ffu                     6144        8191       2048    0.008 GiB
+ 15 devinfo                 8192       12287       4096    0.016 GiB
+ 16 oops                   12288       16383       4096    0.016 GiB
+ 17 metadata               16384       32767      16384    0.062 GiB
+ 18 persist                32768       49151      16384    0.062 GiB
+ 19 mtdblk                 49152       57343       8192    0.031 GiB
+ 20 crash_history          57344       72191      14848    0.057 GiB
+ 21 minidump               72192       96767      24576    0.094 GiB
+ 22 rawdump                96768      173567      76800    0.293 GiB
+ 23 bk010                 173568      180223       6656    0.025 GiB
+ 24 vbmeta_system_a       180224      180255         32    0.000 GiB
+ 25 vbmeta_system_b       180256      180287         32    0.000 GiB
+ 26 mem                   180288      181311       1024    0.004 GiB
+ 27 opconfig              181312      186431       5120    0.020 GiB
+ 28 mbnconfig             186432      194623       8192    0.031 GiB
+ 29 rescue                194624      227391      32768    0.125 GiB
+ 30 cust                  227392      751679     524288    2.000 GiB
+ 31 super                 751680     3110975    2359296    9.000 GiB
+ 32 userdata             3110976    36665407   33554432  128.000 GiB
+ 33 linux               36665408   124068607   87403200  333.417 GiB
+ 34 ESP                124068608   124331002     262395    1.001 GiB
+OK: layout matches tools/partition/layout.json

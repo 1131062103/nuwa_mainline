@@ -1,0 +1,35 @@
+#!/bin/busybox sh
+# nuwa-diag: collect a self-contained diagnostic dump on stdout.
+BB=/bin/busybox
+S() { $BB echo "----- $* -----"; }
+
+echo "===== NUWA DIAG $( $BB date 2>/dev/null ) ====="
+S "uname";      $BB uname -a
+S "cmdline";    $BB cat /proc/cmdline
+S "version";    $BB cat /proc/version
+S "iomem (mdss/dsi)"; $BB grep -iE 'mdss|dsi|disp|dpu' /proc/iomem
+S "udc/net";    $BB ls /sys/class/udc; $BB ls /sys/class/net
+S "netcfg";     $BB ifconfig -a 2>/dev/null
+S "dri";        $BB ls -l /sys/class/drm/ 2>/dev/null
+for c in /sys/class/drm/card*/status /sys/class/drm/card*/*/status; do
+	[ -e "$c" ] && $BB echo "$c: $($BB cat "$c")"
+done
+S "drivers";    $BB cat /sys/bus/platform/drivers/msm/ 2>/dev/null
+S "dsi debugfs"; $BB ls -l /sys/kernel/debug/dri/*/ 2>/dev/null
+S "i2c";        $BB ls /dev/i2c-* 2>/dev/null
+if [ -e /sys/kernel/debug/nuwa-dcs ]; then
+	S "nuwa-dcs (live, streaming state)"
+	for c in 0a 04 da db b0 0d; do
+		$BB echo "r $c" > /sys/kernel/debug/nuwa-dcs
+		$BB cat /sys/kernel/debug/nuwa-dcs
+	done
+	S "nuwa-dcs (forced HS)"
+	for c in 0a 04; do
+		$BB echo "rh $c" > /sys/kernel/debug/nuwa-dcs
+		$BB cat /sys/kernel/debug/nuwa-dcs
+	done
+fi
+S "mdss/dsi iomem"; $BB cat /proc/iomem | $BB grep -iE 'mdss|dsi|disp'
+/bin/dsi-regs
+S "dmesg (all)"; $BB dmesg
+echo "===== END NUWA DIAG ====="
