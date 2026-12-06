@@ -59,3 +59,7 @@ modinfo ath12k | grep vermagic
 - 传感器、蓝牙、NFC、相机、Modem/GNSS 未接入。
 - suspend/resume 未实测。
 - 没有 OTA/回滚通道；内核更新等于重刷 `boot_b` 或替换 ESP 内核。
+
+## USB gadget 重连
+
+如果主机能看到设备但停在 `error -71`，或手机侧 `state=default`，安装 `rootfs/nuwa-usb-replug.service`。它会在启动后检查 UDC 状态，必要时做一次 `soft_connect` 断开/重连；实测可让 DWC3 从 full-speed 回到 high-speed 并枚举成 `usb0`。文件和使用方法见 [rootfs/README.md](../rootfs/README.md)。
