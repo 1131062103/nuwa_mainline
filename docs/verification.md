@@ -231,3 +231,20 @@ typec/ucsi/fsa4480 dmesg lines: 3（均为 boot 时 DT 依赖环 warning）
 
 之前的 typec/power_supply 刷屏没有复现；`typec-mux@42` 与
 `pmic-glink/connector@0` 的依赖环由内核修复，留作后续 DT 清理。
+
+## 2026-12-06 22:50 模块 ABI 验证
+
+`tools/build-modules.sh` 在 uefi-dev 的 msm + 组合 initramfs 配置上完整构建并暂存：
+
+- 962 个模块（`CONFIG_MODULE_COMPRESS_ZSTD`），`out/modules-7.3.0-sm8550/` 共 58 MB；
+- `depmod -b` 成功，`modules.dep`/`modules.alias` 已生成，`build`/`source`
+  宿主链接已删除；
+- 抽样 `usbnet.ko.zst` 的 vermagic 为
+  `7.3.0-sm8550 SMP preempt mod_unload aarch64`，与设备 `/lib/modules/7.3.0-sm8550`
+  中 ath12k 的 vermagic 完全一致；
+- `CONFIG_MODVERSIONS` 和 `CONFIG_MODULE_SIG` 均未启用，模块只受精确 vermagic
+  约束；构建警告仅来自本地触摸/音频驱动，没有符号错误。
+
+首次构建是串行的，约 17 分钟；`tools/build-modules.sh` 已改为
+`make -j$(nproc)`（可用 `JOBS=` 覆盖）。安装到设备仍按 `docs/modules.md` 的
+rsync 流程，建议先备份设备上的 `/lib/modules/7.3.0-sm8550`。

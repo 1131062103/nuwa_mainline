@@ -61,8 +61,9 @@
     不同充电器/PD 协商仍需更多实测。
 10. **B 槽重试计数**：已由 `nuwa-boot-success`（`qbootctl -m b`）在每次启动后
     标记成功，ABL 不再扣减 `slot-retry-count:b`。
-11. **模块 ABI**：无 `CONFIG_MODVERSIONS`，模块与精确内核版本绑定；
-    `tools/build-modules.sh` 可重编并暂存，换内核后必须重跑。
+11. **模块 ABI**：无 `CONFIG_MODVERSIONS`/`CONFIG_MODULE_SIG`，模块与精确内核
+    版本绑定；`tools/build-modules.sh` 已完整构建 962 个模块并暂存，vermagic
+    与设备一致；换内核后必须重跑。
 12. **UEFI 显示**：msm DRM 已接管（默认）；efifb 保留为回退。侧边栏透明问题
     在 msm 下消失。
 13. **上游化**：面板、DSI、UFS DTS 和 USB PHY 调参仍是本地补丁；
