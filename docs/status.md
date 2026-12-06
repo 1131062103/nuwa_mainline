@@ -26,8 +26,9 @@
   SSH 约 25s 可用。
 - systemd `running`，无失败单元；67 个 Fedora 模块加载；Wi-Fi ath12k 固件加载。
 - USB NCM `usb0` = 192.168.42.1，SSH 可用；USB 设备名为 `nuwa linux`。
-- 必需参数：`iommu.passthrough=0`、`msm.modeset=0`、
-  `initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init`、`fbcon=font:TER16x32`。
+- 默认（msm）参数：`iommu.passthrough=0`、`fbcon=font:TER16x32`，不加
+  `msm.modeset=0`；`efifb-fallback` 才需要 `msm.modeset=0` +
+  `initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init`。
 - UEFI initramfs 默认使用组合树（base + init/rescue + diag-init），2026-12-06
   上机验证；`uefi/config/initramfs-verified.cpio` 保留为
   `USE_VERIFIED_INITRAMFS=1` 的回退。
@@ -60,12 +61,14 @@
     不同充电器/PD 协商仍需更多实测。
 10. **B 槽重试计数**：已由 `nuwa-boot-success`（`qbootctl -m b`）在每次启动后
     标记成功，ABL 不再扣减 `slot-retry-count:b`。
-11. **模块 ABI**：部分本地模块和旧内核硬绑；重编内核后需要重编模块。
+11. **模块 ABI**：无 `CONFIG_MODVERSIONS`，模块与精确内核版本绑定；
+    `tools/build-modules.sh` 可重编并暂存，换内核后必须重跑。
 12. **UEFI 显示**：msm DRM 已接管（默认）；efifb 保留为回退。侧边栏透明问题
     在 msm 下消失。
+13. **上游化**：面板、DSI、UFS DTS 和 USB PHY 调参仍是本地补丁；
+    `tools/split-kernel-patches.sh` 已按子系统拆分。
 14. **重启/关机**：`systemctl reboot` 有时只关机不重启（设备/UEFI 复位路径），
     需要长按电源；待查。
-13. **上游化**：面板、DSI、UFS DTS 和 USB PHY 调参仍是本地补丁。
 
 ## 未验证/不在本仓库范围
 

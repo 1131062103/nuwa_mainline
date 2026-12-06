@@ -93,7 +93,8 @@ CONFIRM=1 ./build.sh boot
 
 - 固定 `uefi/config/initramfs-verified.cpio`（1,999,360 B，
   sha256 `81db44309372e7a17303de9722ee6257facfada6fdcb0bd400cd32f62469dea6`），
-  `uefi/build.sh` 默认使用它；`USE_COMPOSED_INITRAMFS=1` 才走 `init-rootfs` 组合实验路径；
+  当时 `uefi/build.sh` 默认使用它；22:20 验证组合 initramfs 后改为默认组合树，
+  pinned cpio 仅作为 `USE_VERIFIED_INITRAMFS=1` 的回退；
 - `tools/mkinitramfs.sh` 重建 git 丢失的空目录（dev/proc/run/sys/tmp）并断言；
 - `init-rootfs` / `rescue` 挂载前自建目录，`exec >/dev/tty0` 加存在性保护；
 - `uefi/build.sh` 部署/打包时把 DTB 同时放到 `/EFI/UniXNU/`（菜单相对路径目录）和 ESP 根。
@@ -133,7 +134,7 @@ CONFIRM=1 ./build.sh boot
   2000px（framebuffer 本身仍是 3200，orbital 可全屏）。
 - `uefi/config/unixnu.toml`：fedora/known-good 使用 `loglevel=6`，去掉
   `keep_bootcon`/`ignore_loglevel`；`debug` 项保留 verbose 参数。
-- `rootfs/nuwa-fbcon-release`：`Orbital` 启动后解绑 fbcon，仅对 `EFI VGA` 生效。
+- `rootfs/nuwa-fbcon-release`：`Orbital` 启动后解绑 fbcon（msm/efifb 两条路径都适用）。
 - 固件 `Mu-nuwa-handoff-clear-e752e52a.img`：选完清屏，`StartImage` 前再次
   `ClearScreen` 并复位光标，UEFI bring-up 输出不再留在屏幕上。
 
