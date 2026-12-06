@@ -64,6 +64,9 @@ sudo systemctl enable nuwa-fbcon-release.service
 - 内核把 fbcon 文本区限制在面板可见的顶部 2000px（`90x62`），
   但 framebuffer 仍是 `1440x3200`，orbital 可以全屏。
 
+服务还会把 `kernel.printk` 的 console level 设为 1：即使后续 VT/DRM 操作把
+fbcon 重新绑回去，普通日志也不会再画到屏幕上（emergency 仍会显示）。
+
 ## A/B 启动成功标记
 
 Linux 启动不会像 Android 一样向 misc 的 BCB 写“启动成功”，ABL 会在每次
