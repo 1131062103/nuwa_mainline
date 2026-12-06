@@ -1,0 +1,14 @@
+[Unit]
+Description=Load nuwa audio stack after ADSP
+After=nuwa-adsp.service
+Wants=nuwa-adsp.service
+
+[Service]
+# The module loads can take ~60 s (ADSP firmware).  Type=simple lets the
+# target proceed immediately; the stack keeps loading in the background.
+Type=simple
+ExecStart=/usr/local/sbin/nuwa-audio-start
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

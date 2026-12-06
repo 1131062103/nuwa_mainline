@@ -142,3 +142,23 @@ CONFIRM=1 ./build.sh boot
 | 用户观察 | 菜单清屏后日志从顶部向下增长；orbital 不再被顶起；启动明显变快 |
 
 回退：菜单 `known-good efi7`（`a4d44428…`）；ESP 另存有 `prev`/`test-noclamp` 内核。
+
+## 2026-12-06 21:50 userspace 启动与 A/B 重试计数
+
+- `nuwa-audio.service` 从 `Type=oneshot` 改为 `Type=simple`：ADSP/声卡模块
+  在后台加载，`multi-user.target`/`graphical.target` 不再等它（原先
+  `nuwa-audio.service` 在 critical chain 上占 59.3 s）。
+- 安装 Fedora 的 `qbootctl`，`qbootctl -m b` 已把 b 槽标记为
+  `Successful: 1`；`nuwa-boot-success.service` 每次启动自动执行，
+  ABL 不再扣减 `slot-retry-count:b`。
+
+验证：
+
+```text
+$ qbootctl -n b
+SLOT _b: is marked successful
+$ systemctl show -p Type nuwa-audio.service
+Type=simple
+```
+
+下次重启后可用 `systemd-analyze critical-chain` 确认 audio 已不在启动关键链上。

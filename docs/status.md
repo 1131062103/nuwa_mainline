@@ -32,6 +32,9 @@
   正常菜单项 `loglevel=6` 且不使用 `keep_bootcon`/`ignore_loglevel`；
   orbital 启动后 `nuwa-fbcon-release` 解绑 fbcon，日志不再滚动 orbital。
   msm/DPU/DSI 尚未在 UEFI 路线接管。
+- `nuwa-audio.service` 改为 `Type=simple`，音频模块在后台加载，不再阻塞
+  `multi-user.target`（原先要等 ~60 秒）。
+- `nuwa-boot-success` 每次启动执行 `qbootctl -m b`，b 槽保持 `Successful: 1`。
 
 ## 已知缺口
 
@@ -46,7 +49,8 @@
 7. **相机**：CAMSS、CCI、sensor 驱动缺失。
 8. **Modem/GNSS**：不能通话、短信、移动数据、定位；这是最大的剩余工程。
 9. **Type-C/充电稳定性**：UCSI 重置超时、`fsa4480` 报错、PD/快充未验证。
-10. **B 槽重试计数**：仍是定时炸弹；没有 systemd 服务写 bootloader control block。
+10. **B 槽重试计数**：已由 `nuwa-boot-success`（`qbootctl -m b`）在每次启动后
+    标记成功，ABL 不再扣减 `slot-retry-count:b`。
 11. **模块 ABI**：部分本地模块和旧内核硬绑；重编内核后需要重编模块。
 12. **UEFI 显示**：仍借用 Mu 的 framebuffer，没有 DRM 接管。
 13. **上游化**：面板、DSI、UFS DTS 和 USB PHY 调参仍是本地补丁。
