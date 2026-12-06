@@ -98,3 +98,6 @@ CONFIRM=1 ./build.sh boot
 | 启动 | Mu UEFI → UniXNU 默认 `fedora`，约 60 s 到 SSH |
 | 内核 | `7.3.0-sm8550 #1 ... 1970`，cmdline 与 `uefi/config/unixnu.toml` 一致 |
 | 系统 | systemd running、无失败单元、67 模块、WiFi ath12k 固件、usb0 192.168.42.1、SSH |
+
+`uefi/artifacts/` 已更新为该产物；历史 known-good efi7（`a4d44428…`）保留在 ESP 的
+`known-good` 菜单项和归档中。
