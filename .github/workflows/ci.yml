@@ -22,6 +22,9 @@ jobs:
             case "$s" in *.service) continue;; esac
             shellcheck -S error -s sh "$s"
           done
+          for s in uefi/build.sh boot/build.sh; do
+            if [ -f "$s" ]; then shellcheck -S error "$s"; fi
+          done
       - name: Menu TOML
         run: python3 -c "import tomllib; tomllib.load(open('uefi/config/unixnu.toml','rb'))"
 
