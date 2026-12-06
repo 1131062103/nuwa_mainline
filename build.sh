@@ -21,9 +21,10 @@ Scheme branches:
   image               package the already-built kernel
   esp                 uefi-dev: build a FAT32 ESP image
   verify              verify artifacts and headers
+  release             verify out/ and copy the result to the branch artifacts/
   flash               boot-dev: write boot.img to boot_b (explicit confirmation)
   deploy              uefi-dev: copy EFI files to a running Linux ESP over SSH
-  boot                boot-dev: fastboot boot without writing a partition
+  boot                fastboot boot without writing a partition
 
 Run on main to see the shared commands; scheme commands require switching to
 boot-dev or uefi-dev.
