@@ -23,6 +23,15 @@ done
 rm -rf "$OUT"
 mkdir -p "$OUT"
 cp -a "$PROJECT_ROOT/kernel/initramfs/base/." "$OUT/"
+
+# git does not track empty directories, so the base tree's mount points
+# (dev, proc, run, sys, tmp) disappear on a fresh checkout.  Recreate them;
+# without /dev the init cannot mount devtmpfs, /dev/tty0 never exists, and
+# PID 1 dies on the first redirection.
+for d in dev proc run sys tmp; do
+	mkdir -p "$OUT/$d"
+done
+
 install -m 0755 "$INIT" "$OUT/init"
 install -m 0755 "$PROJECT_ROOT/kernel/initramfs/rescue" "$OUT/rescue"
 
@@ -32,5 +41,11 @@ find "$OUT" -type d -exec chmod 0755 {} +
 find "$OUT" -type f -exec chmod 0644 {} +
 chmod 0755 "$OUT/init" "$OUT/rescue" "$OUT/bin/busybox" \
 	"$OUT/bin/nuwa-diag" "$OUT/bin/dsi-regs" 2>/dev/null || true
+
+for d in dev proc run sys tmp; do
+	[ -d "$OUT/$d" ] || die "initramfs is missing /$d"
+done
+[ -x "$OUT/init" ] || die "initramfs has no executable /init"
+[ -x "$OUT/rescue" ] || die "initramfs has no executable /rescue"
 
 log "initramfs: $OUT"
