@@ -1,5 +1,5 @@
 diff --git a/drivers/gpu/drm/msm/dsi/dsi.h b/drivers/gpu/drm/msm/dsi/dsi.h
-index 93c028a122f3..bd16c4bd68ad 100644
+index 93c028a122f3a59b1632da76472e0a3e781c6ae8..bd16c4bd68adb3559e055fff4860d08ee459145d 100644
 --- a/drivers/gpu/drm/msm/dsi/dsi.h
 +++ b/drivers/gpu/drm/msm/dsi/dsi.h
 @@ -151,5 +151,10 @@ int msm_dsi_phy_pll_restore_state(struct msm_dsi_phy *phy);
@@ -14,7 +14,7 @@ index 93c028a122f3..bd16c4bd68ad 100644
  #endif /* __DSI_CONNECTOR_H__ */
  
 diff --git a/drivers/gpu/drm/msm/dsi/dsi_host.c b/drivers/gpu/drm/msm/dsi/dsi_host.c
-index bc8bfaae9ff0..8732194ab2b5 100644
+index bc8bfaae9ff022adccef53da61a4ac06205b325e..8732194ab2b50addcc7ff32fbd4675da9f704cf6 100644
 --- a/drivers/gpu/drm/msm/dsi/dsi_host.c
 +++ b/drivers/gpu/drm/msm/dsi/dsi_host.c
 @@ -8,6 +8,8 @@
@@ -480,7 +480,7 @@ index bc8bfaae9ff0..8732194ab2b5 100644
  
  	msm_host->power_on = true;
 diff --git a/drivers/gpu/drm/msm/dsi/phy/dsi_phy.c b/drivers/gpu/drm/msm/dsi/phy/dsi_phy.c
-index 1fb3899b88bf..0bbff67a3318 100644
+index 1fb3899b88bf2638ff4075fffa867a3d33a0fac1..0bbff67a33180cb60f114f4f9efe402ba80f53ea 100644
 --- a/drivers/gpu/drm/msm/dsi/phy/dsi_phy.c
 +++ b/drivers/gpu/drm/msm/dsi/phy/dsi_phy.c
 @@ -460,6 +460,26 @@ int msm_dsi_dphy_timing_calc_v4(struct msm_dsi_dphy_timing *timing,
@@ -511,7 +511,7 @@ index 1fb3899b88bf..0bbff67a3318 100644
  		timing->shared_timings.clk_pre, timing->shared_timings.clk_post,
  		timing->clk_zero, timing->clk_trail, timing->clk_prepare, timing->hs_exit,
 diff --git a/drivers/gpu/drm/msm/msm_atomic.c b/drivers/gpu/drm/msm/msm_atomic.c
-index a8babf1dbe0d..ff81a36624f9 100644
+index a8babf1dbe0d33f8a0ecdbdc864a07747520df75..ff81a36624f9c8302cdbfe9078b213e39f9c036e 100644
 --- a/drivers/gpu/drm/msm/msm_atomic.c
 +++ b/drivers/gpu/drm/msm/msm_atomic.c
 @@ -248,6 +248,8 @@ void msm_atomic_commit_tail(struct drm_atomic_commit *state)
@@ -524,7 +524,7 @@ index a8babf1dbe0d..ff81a36624f9 100644
  		struct msm_pending_timer *timer =
  			&kms->pending_timers[drm_crtc_index(async_crtc)];
 diff --git a/drivers/gpu/drm/msm/msm_drv.c b/drivers/gpu/drm/msm/msm_drv.c
-index f3d2eaa04f14..a7a8e22539b6 100644
+index f3d2eaa04f142dae7767a169e35f41cb398bcddd..a7a8e22539b698b41f8e7a89206a7e7e7581715a 100644
 --- a/drivers/gpu/drm/msm/msm_drv.c
 +++ b/drivers/gpu/drm/msm/msm_drv.c
 @@ -5,6 +5,7 @@
@@ -632,7 +632,7 @@ index f3d2eaa04f14..a7a8e22539b6 100644
  	mutex_init(&priv->obj_lock);
  
 diff --git a/drivers/gpu/drm/msm/msm_drv.h b/drivers/gpu/drm/msm/msm_drv.h
-index eb4bbae8557b..920bfa3680d6 100644
+index eb4bbae8557b6fa23bfb866d2a90502565b7fca0..920bfa3680d6dc63c5a5794319d1f6e337047dc0 100644
 --- a/drivers/gpu/drm/msm/msm_drv.h
 +++ b/drivers/gpu/drm/msm/msm_drv.h
 @@ -201,8 +201,20 @@ struct msm_drm_private {
@@ -657,7 +657,7 @@ index eb4bbae8557b..920bfa3680d6 100644
  
  struct msm_pending_timer;
 diff --git a/drivers/gpu/drm/panel/panel-samsung-amb673cp01-m2.c b/drivers/gpu/drm/panel/panel-samsung-amb673cp01-m2.c
-index 26810d6039bd..2be37ba46474 100644
+index 26810d6039bd0e221e97127e27f5c098c776c8e3..2be37ba46474ccced485921a149322952ee8ca32 100644
 --- a/drivers/gpu/drm/panel/panel-samsung-amb673cp01-m2.c
 +++ b/drivers/gpu/drm/panel/panel-samsung-amb673cp01-m2.c
 @@ -4,11 +4,15 @@

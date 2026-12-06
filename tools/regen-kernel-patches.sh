@@ -22,8 +22,15 @@ CHECK=0
 
 need git tar patch diff python3
 
-TMP=$(mktemp -d /tmp/nuwa-regen.XXXXXX)
-trap 'rm -rf "$TMP"' EXIT
+REGEN_TMP=${NUWA_REGEN_TMP:-/var/tmp}
+mkdir -p "$REGEN_TMP"
+TMP=$(mktemp -d "$REGEN_TMP/nuwa-regen.XXXXXX")
+log "work dir: $TMP"
+if [ "${KEEP_TMP:-0}" = 1 ]; then
+	trap ':' EXIT
+else
+	trap 'rm -rf "$TMP"' EXIT
+fi
 BASE="$TMP/base"
 VERIFY="$TMP/verify"
 mkdir -p "$BASE" "$VERIFY" "$TMP/out"
@@ -144,13 +151,15 @@ for line in open(diff_file, errors="surrogateescape"):
     elif line.startswith("Only in "):
         rest = line[len("Only in "):]
         directory, name = rest.split(": ", 1)
-        if directory == base:
+        path = os.path.join(directory, name)
+        if directory == base or directory.startswith(base + os.sep):
             status = "D"
-        elif directory == tree:
+            rel = os.path.relpath(path, base)
+        elif directory == tree or directory.startswith(tree + os.sep):
             status = "A"
+            rel = os.path.relpath(path, tree)
         else:
             continue
-        rel = os.path.relpath(os.path.join(directory, name), base)
     elif line.startswith("File "):
         a = line[len("File "):].split(" is a ", 1)[0]
         rel, status = os.path.relpath(a, base), "M"
@@ -204,25 +213,27 @@ while IFS=$'\t' read -r status rel; do
 			mkdir -p "$BASE/$(dirname "$rel")"
 			cp -a "$TREE/$rel" "$BASE/$rel"
 			;;
-		D) rm -f "$BASE/$rel" ;;
+		D) rm -rf "$BASE/$rel" ;;
 	esac
 done < "$TMP/changes.tsv"
 
 git -C "$BASE" add -A
 
-GROUPS=(01-arch 02-drm 03-usb 04-soc 05-wifi 06-audio 07-dts 08-other)
-for group in "${GROUPS[@]}"; do
+PATCH_GROUPS=(01-arch 02-drm 03-usb 04-soc 05-wifi 06-audio 07-dts 08-other)
+for group in "${PATCH_GROUPS[@]}"; do
 	mapfile -t paths < <(awk -F'\t' -v g="$group" '$1 == g { print $2 }' \
 		"$TMP/groups.tsv")
 	[ "${#paths[@]}" -gt 0 ] || continue
-	git -C "$BASE" diff --cached --binary -- "${paths[@]}" > "$TMP/out/$group.patch"
+	log "generating $group (${#paths[@]} files)"
+	git -C "$BASE" diff --cached --binary --full-index -- "${paths[@]}" > "$TMP/out/$group.patch"
 	[ -s "$TMP/out/$group.patch" ] || die "empty regenerated patch: $group"
 done
+log "generated $(find "$TMP/out" -name '*.patch' | wc -l) patches"
 
 # Verify the regenerated series (plus scheme patches and 0002) reproduces
 # the current work tree for every changed path.
 git -C "$SRC" archive "$KERNEL_COMMIT" | tar -x -C "$VERIFY"
-for group in "${GROUPS[@]}"; do
+for group in "${PATCH_GROUPS[@]}"; do
 	[ -f "$TMP/out/$group.patch" ] || continue
 	apply_to "$VERIFY" "$TMP/out/$group.patch"
 done
@@ -248,12 +259,12 @@ if [ "$CHECK" = 1 ]; then
 	exit 0
 fi
 
-for group in "${GROUPS[@]}"; do
+for group in "${PATCH_GROUPS[@]}"; do
 	[ -f "$TMP/out/$group.patch" ] || continue
 	cp -f "$TMP/out/$group.patch" "$PROJECT_ROOT/kernel/patches/$group.patch"
 done
 {
-	for group in "${GROUPS[@]}"; do
+	for group in "${PATCH_GROUPS[@]}"; do
 		[ -f "$PROJECT_ROOT/kernel/patches/$group.patch" ] && printf '%s\n' "$group.patch"
 	done
 	printf '%s\n' "0002-nuwa-usb-gadget-name.patch"

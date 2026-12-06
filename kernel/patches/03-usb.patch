@@ -1,5 +1,5 @@
 diff --git a/drivers/usb/dwc3/core.c b/drivers/usb/dwc3/core.c
-index fd5c2cd36c59..85e6c5abcaaf 100644
+index fd5c2cd36c595c8b67a75e8791491fae0811b4c3..85e6c5abcaafd097af4bc85e0c62097aadcb48c6 100644
 --- a/drivers/usb/dwc3/core.c
 +++ b/drivers/usb/dwc3/core.c
 @@ -9,6 +9,7 @@
@@ -156,7 +156,7 @@ index fd5c2cd36c59..85e6c5abcaaf 100644
  
  err_exit_debugfs:
 diff --git a/drivers/usb/dwc3/dwc3-qcom.c b/drivers/usb/dwc3/dwc3-qcom.c
-index ac68b4218b56..7064d4685894 100644
+index ac68b4218b56b77838d457e8c131e2d9dd757ec5..7064d4685894f5eac8e8bcc08ed77c1d3180a8c6 100644
 --- a/drivers/usb/dwc3/dwc3-qcom.c
 +++ b/drivers/usb/dwc3/dwc3-qcom.c
 @@ -7,6 +7,7 @@
@@ -225,7 +225,7 @@ index ac68b4218b56..7064d4685894 100644
  
  remove_core:
 diff --git a/drivers/usb/dwc3/ep0.c b/drivers/usb/dwc3/ep0.c
-index 46a34c4a046b..55bdcc1cb05f 100644
+index 46a34c4a046b40b3cdd17bd9407299466e55a41d..55bdcc1cb05fae9e5161f7edbe65d3ccee39084f 100644
 --- a/drivers/usb/dwc3/ep0.c
 +++ b/drivers/usb/dwc3/ep0.c
 @@ -45,6 +45,10 @@ static void dwc3_ep0_prepare_one_trb(struct dwc3_ep *dep,
@@ -330,7 +330,7 @@ index 46a34c4a046b..55bdcc1cb05f 100644
  			struct dwc3_ep	*dep = dwc->eps[dwc->ep0_expect_in];
  
 diff --git a/drivers/usb/dwc3/gadget.c b/drivers/usb/dwc3/gadget.c
-index ee837235630a..998525165d5f 100644
+index ee837235630ad9caf17b978029ef4d63c3c206d1..998525165d5f0a8e31144f0af5d99ba8f9a229b3 100644
 --- a/drivers/usb/dwc3/gadget.c
 +++ b/drivers/usb/dwc3/gadget.c
 @@ -441,6 +441,11 @@ int dwc3_send_gadget_ep_cmd(struct dwc3_ep *dep, unsigned int cmd,

@@ -1,5 +1,5 @@
 diff --git a/sound/soc/qcom/sc8280xp.c b/sound/soc/qcom/sc8280xp.c
-index abace151345e..e805ef01e2a6 100644
+index abace151345e7cb8319367a7e008939459e0b5d0..e805ef01e2a6112b593945a6e72a4660fef174b5 100644
 --- a/sound/soc/qcom/sc8280xp.c
 +++ b/sound/soc/qcom/sc8280xp.c
 @@ -69,6 +69,9 @@ struct qcom_snd_soc_common {
@@ -113,7 +113,7 @@ index abace151345e..e805ef01e2a6 100644
  	.mi2s_mclk_enable = true,
  	.mi2s_bclk_enable = true,
 diff --git a/sound/soc/soc-ops.c b/sound/soc/soc-ops.c
-index c935571d43e9..756d7a052276 100644
+index c935571d43e9d3f94af3a619cf1858763f0e2882..756d7a0522768d2674b210a972d402a5921b72f3 100644
 --- a/sound/soc/soc-ops.c
 +++ b/sound/soc/soc-ops.c
 @@ -457,7 +457,9 @@ int snd_soc_limit_volume(struct snd_soc_card *card, const char *name, int max)

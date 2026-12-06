@@ -1,5 +1,5 @@
 diff --git a/drivers/interconnect/Kconfig b/drivers/interconnect/Kconfig
-index 882dcb0b4a5b..0861a25bb172 100644
+index 882dcb0b4a5b37bd062e0dc67480799d2adefe62..0861a25bb17216888a7a57fac160887a1b8c3fac 100644
 --- a/drivers/interconnect/Kconfig
 +++ b/drivers/interconnect/Kconfig
 @@ -22,6 +22,19 @@ config INTERCONNECT_CLK
@@ -23,7 +23,7 @@ index 882dcb0b4a5b..0861a25bb172 100644
  	tristate "KUnit tests for Interconnect framework"
  	depends on KUNIT
 diff --git a/drivers/interconnect/core.c b/drivers/interconnect/core.c
-index 4aa991a54101..3c2837315c25 100644
+index 4aa991a54101832c6126155196c0541edb0eb870..3c2837315c2577945159da40afe1af825a851c39 100644
 --- a/drivers/interconnect/core.c
 +++ b/drivers/interconnect/core.c
 @@ -1217,8 +1217,8 @@ static int of_count_icc_providers(struct device_node *np)
@@ -63,7 +63,7 @@ index 4aa991a54101..3c2837315c25 100644
  	mutex_unlock(&icc_lock);
  }
 diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
-index 795e8ec7e8fa..483e9e4147b3 100644
+index 795e8ec7e8faf32ecfe1ff1ed06b98b05649361e..483e9e4147b3a0a8219d37924ba51b08d9085a96 100644
 --- a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
 +++ b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
 @@ -426,6 +426,7 @@ static const struct of_device_id qcom_smmu_client_of_match[] __maybe_unused = {
