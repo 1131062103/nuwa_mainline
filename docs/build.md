@@ -47,6 +47,8 @@ export NUWA_LINUX_SRC=/path/to/nuwa-mainline
 ./build.sh sources         # 导出固定内核源码并打补丁
 ./build.sh source-path     # 打印 work/linux 路径
 ./build.sh source-archive  # 导出完整已打补丁源码包（对应 GPL 源码）
+./build.sh patches-merge   # 把拆分子补丁合成整块，供审查
+./build.sh patches-regen   # 从 work/linux 修改回写拆分子补丁
 ./build.sh clean           # 删除 work/ 和 out/，不动 artifacts/
 ```
 
