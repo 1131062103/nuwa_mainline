@@ -54,12 +54,12 @@ publish() {
 verify_one() {
 	local img=$1 tmp
 	tmp=$(mktemp -d)
-	trap 'rm -rf "$tmp"' RETURN
-	unpack_bootimg --boot_img "$img" --out "$tmp/unpacked" --format mkbootimg > "$tmp/header"
+	unpack_bootimg --boot_img "$img" --out "$tmp/unpacked" > "$tmp/header"
 	grep -q 'boot image header version: 4' "$tmp/header" || die "$img is not header v4"
 	grep -q 'kernel_size:' "$tmp/header" || die "$img has no kernel"
-	gzip -dc "$tmp/unpacked/kernel" > "$tmp/Image"
-	if ! strings -a "$tmp/Image" | grep -q 'Linux version 7\.3\.0-sm8550 '; then
+	local version
+	version=$(gzip -dc "$tmp/unpacked/kernel" | strings -a | grep 'Linux version 7\.3\.0-sm8550 ' || true)
+	if [ -z "$version" ]; then
 		die "$img does not contain the expected 7.3.0-sm8550 kernel (no '+'/dirty suffix)"
 	fi
 	if [ "$(stat -c%s "$tmp/unpacked/ramdisk")" != 0 ]; then
@@ -67,6 +67,7 @@ verify_one() {
 	fi
 	log "OK: $(basename "$img") ($(stat -c%s "$img") bytes, $(sha256 "$img"))"
 	cat "$tmp/header" | grep -E 'header version|command line args'
+	rm -rf "$tmp"
 }
 
 verify() {
@@ -82,7 +83,7 @@ verify() {
 	if [ -f "$dir/SHA256SUMS" ]; then
 		( cd "$dir" && sha256sum -c SHA256SUMS )
 	fi
-	[ -f "$KDIR/arch/arm64/boot/dts/qcom/sm8550-xiaomi-nuwa-ufs.dtb" ] && \
+	if [ -f "$KDIR/arch/arm64/boot/dts/qcom/sm8550-xiaomi-nuwa-ufs.dtb" ]; then
 		python3 - "$KDIR/arch/arm64/boot/dts/qcom/sm8550-xiaomi-nuwa-ufs.dtb" <<'PY'
 import sys
 p=sys.argv[1]
@@ -90,6 +91,7 @@ b=open(p,'rb').read(8)
 assert b[:4] == b'\xd0\x0d\xfe\xed', f"{p}: bad DTB magic {b!r}"
 print(f"OK: DTB {p} ({len(open(p,'rb').read())} bytes)")
 PY
+	fi
 }
 
 flash_image() {

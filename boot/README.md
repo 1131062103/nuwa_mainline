@@ -19,6 +19,15 @@ ABL → boot.img (header v4)
 | `artifacts/nuwa-boot-7.3.0-sm8550.img` | 自动进入 rootfs 的启动镜像 |
 | `artifacts/nuwa-diag-7.3.0-sm8550.img` | 诊断镜像，不执行 switch_root |
 
+已发布镜像（同样记录在 `artifacts/SHA256SUMS`）：
+
+| 镜像 | SHA256 |
+| --- | --- |
+| `nuwa-boot-7.3.0-sm8550.img` | `74784615cb02e5f67f74fd54fa6a2a8b08e14c8e8156fb68e0fc8f0bb06824cc` |
+| `nuwa-diag-7.3.0-sm8550.img` | `6c8fa195769d82ca6fc0b7944166a5f566b488815842d0209604ce146f39bb44` |
+
+两者都是 16,986,112 字节，header v4，空 ramdisk，内建 DTB。rootfs 镜像的内建 initramfs 中 `/init` 是 `NUWA rootfs` 脚本；诊断镜像中 `/init` 是 `NUWA DRM DIAG` 脚本。
+
 ## 构建
 
 ```sh
