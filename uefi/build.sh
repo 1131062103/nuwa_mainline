@@ -7,6 +7,11 @@ require_scheme uefi
 SCHEME_DIR="$PROJECT_ROOT/uefi"
 KDIR="$WORK_DIR/uefi-kernel"
 IR="$WORK_DIR/uefi-initramfs"
+# Boot-critical: the UEFI hand-off is sensitive to the initramfs's unpacked
+# memory footprint.  The verified cpio (extracted from the working efi7 image)
+# must be pinned; recomposing from the base tree can hang a driver initcall.
+# Set USE_COMPOSED_INITRAMFS=1 to experiment with the composed tree instead.
+VERIFIED_IR="$SCHEME_DIR/config/initramfs-verified.cpio"
 OUT="$OUT_DIR/uefi"
 STAGE="$WORK_DIR/uefi-esp"
 ART="$SCHEME_DIR/artifacts"
@@ -19,12 +24,17 @@ ESP_SIZE=320M
 prepare() { "$PROJECT_ROOT/tools/prepare-kernel.sh" uefi "$@"; }
 
 build_kernel() {
-	"$PROJECT_ROOT/tools/mkinitramfs.sh" --out "$IR" \
-		--init "$PROJECT_ROOT/kernel/initramfs/init-rootfs"
+	local ir="$VERIFIED_IR"
+	if [ "${USE_COMPOSED_INITRAMFS:-0}" = 1 ] || [ ! -f "$ir" ]; then
+		"$PROJECT_ROOT/tools/mkinitramfs.sh" --out "$IR" \
+			--init "$PROJECT_ROOT/kernel/initramfs/init-rootfs"
+		ir="$IR"
+	fi
+	log "initramfs: $ir ($(sha256 "$ir"))"
 	"$PROJECT_ROOT/tools/build-kernel.sh" \
 		--config "$SCHEME_DIR/config/uefi.config" \
 		--out "$KDIR" --image Image --dtb sm8550-xiaomi-nuwa-ufs \
-		--initramfs "$IR" --builtin-dtb 0
+		--initramfs "$ir" --builtin-dtb 0
 }
 
 stage() {
@@ -49,6 +59,9 @@ stage() {
 	cp -f "$SCHEME_DIR/config/unixnu.toml" "$OUT/unixnu.toml"
 	cp -f "$OUT/$EFI_NAME" "$STAGE/EFI/Linux/$EFI_NAME"
 	cp -f "$OUT/$DTB_NAME" "$STAGE/$DTB_NAME"
+	# UniXNU resolves the menu's relative "dtb = nuwa-ufs.dtb" next to the
+	# toml; keep a copy there as well as at the ESP root.
+	cp -f "$OUT/$DTB_NAME" "$STAGE/EFI/UniXNU/$DTB_NAME"
 	cp -f "$OUT/unixnu.toml" "$STAGE/EFI/UniXNU/unixnu.toml"
 	( cd "$OUT" && sha256sum "$EFI_NAME" "$DTB_NAME" unixnu.toml > SHA256SUMS )
 	log "staged: $STAGE"
@@ -109,6 +122,7 @@ deploy() {
 	ssh "$user@$host" 'mkdir -p /boot/EFI/Linux /boot/EFI/UniXNU && [ ! -f /boot/EFI/UniXNU/unixnu.toml ] || cp /boot/EFI/UniXNU/unixnu.toml /boot/EFI/UniXNU/unixnu.toml.bak'
 	scp "$OUT/$EFI_NAME" "$user@$host:/boot/EFI/Linux/$EFI_NAME"
 	scp "$OUT/$DTB_NAME" "$user@$host:/boot/$DTB_NAME"
+	scp "$OUT/$DTB_NAME" "$user@$host:/boot/EFI/UniXNU/$DTB_NAME"
 	scp "$OUT/unixnu.toml" "$user@$host:/boot/EFI/UniXNU/unixnu.toml"
 	ssh "$user@$host" 'sync'
 	log "deployed; reboot into UEFI with './build.sh boot'"

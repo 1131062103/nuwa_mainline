@@ -40,7 +40,7 @@
 
 - `artifacts/` 里保留 **已验证** 的 EFI 内核；`./build.sh all` 只写 `out/`，`release` 才会覆盖发布文件。
 - 重建候选与已发布文件的哈希不同，原因是构建时间戳、用户/主机和 initramfs 组合不同；两者版本字符串都是 `7.3.0-sm8550`。
-- 重建候选还没有在真机上重新启动；需要按 [status.md](status.md) 的 UEFI 检查清单验证。
+- 重建候选后来在真机上挂起，已于同日定位并修复；见下节。
 
 ## 未完成的验证
 
@@ -63,3 +63,38 @@ git switch uefi-dev && ./build.sh verify
 CONFIRM=1 ./build.sh boot
 # 确认 UniXNU 菜单和 Fedora 启动后，再 ./build.sh deploy
 ```
+
+## 2026-12-06 重建挂起定位与修复（已上机验证）
+
+现象：重建的 EFI 内核经 Mu UEFI 启动后约 33 s 日志停止，USB gadget 能枚举但 usb0 不 up；
+同一环境下归档的 efi7（`a4d44428…`）可正常启动。
+
+定位过程：
+
+1. 运行中 efi7 的 `/proc/config.gz` 与重建配置只差 `INITRAMFS_SOURCE`、`LOCALVERSION_AUTO`；
+2. `drivers/`、`arch/arm64/`、`init/`、`kernel/`、`fs/`、`block/`、`sound/` 等源码逐文件一致，
+   DTB 也一致（`7f34bd39…`）；
+3. 用同一重建内核，仅把 initramfs 换成从 efi7 镜像提取的原始 cpio → 正常启动
+   （构建元数据仍是 `#1 1970`）。
+
+结论：触发点是 **initramfs 的组合**。失败版本的 cpio 比 efi7 少 `/diag-init` 等文件，
+解包足迹差一页；Mu UEFI 交接后的某个驱动 initcall 对这点内存布局差异敏感而挂住。
+与内核源码/配置无关。
+
+修复：
+
+- 固定 `uefi/config/initramfs-verified.cpio`（1,999,360 B，
+  sha256 `81db44309372e7a17303de9722ee6257facfada6fdcb0bd400cd32f62469dea6`），
+  `uefi/build.sh` 默认使用它；`USE_COMPOSED_INITRAMFS=1` 才走 `init-rootfs` 组合实验路径；
+- `tools/mkinitramfs.sh` 重建 git 丢失的空目录（dev/proc/run/sys/tmp）并断言；
+- `init-rootfs` / `rescue` 挂载前自建目录，`exec >/dev/tty0` 加存在性保护；
+- `uefi/build.sh` 部署/打包时把 DTB 同时放到 `/EFI/UniXNU/`（菜单相对路径目录）和 ESP 根。
+
+上机验证（2026-12-06 20:40）：
+
+| 项 | 结果 |
+| --- | --- |
+| 项目构建产物 | `170d1506450003bc7a8bd9d786b563c827276695e4b8aef6acb5146251bc93bb`（44,030,464 B） |
+| 启动 | Mu UEFI → UniXNU 默认 `fedora`，约 60 s 到 SSH |
+| 内核 | `7.3.0-sm8550 #1 ... 1970`，cmdline 与 `uefi/config/unixnu.toml` 一致 |
+| 系统 | systemd running、无失败单元、67 模块、WiFi ath12k 固件、usb0 192.168.42.1、SSH |

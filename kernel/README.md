@@ -39,6 +39,14 @@ busybox 来源：原工程 `boot-dev/nuwa-diag-fastboot/work/ufs/img/ir-v14`，�
 c2f279d1d5640a0f327890d41cad594c0f059f3fed3f96dd72fdcc4f5e18ec02
 ```
 
+UEFI 方案**固定使用** `uefi/config/initramfs-verified.cpio`（从已验证 efi7 镜像提取，
+1,999,360 B，sha256 `81db4430…`）。Mu UEFI 交接对 initramfs 的解包足迹敏感：
+少一个 `/diag-init` 文件造成的页级差异就可能让驱动 initcall 挂住。
+`init-rootfs` 组合路径只用于实验（`USE_COMPOSED_INITRAMFS=1`），必须重新上机验证。
+
+另外 git 不跟踪空目录；`tools/mkinitramfs.sh` 会显式重建 `dev/proc/run/sys/tmp` 并断言，
+避免组合路径生成没有挂载点的 initramfs。
+
 ## 配置
 
 完整 kconfig 在方案分支：

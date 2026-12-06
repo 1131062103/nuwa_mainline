@@ -41,7 +41,10 @@ mkdir -p "$OUT"
 cp "$CONFIG" "$OUT/.config"
 
 if [ -n "$INITRAMFS" ]; then
-	[ -d "$INITRAMFS" ] || die "initramfs directory not found: $INITRAMFS"
+	# The kernel accepts either a directory tree or a .cpio archive
+	# (see usr/Kconfig, INITRAMFS_SOURCE).
+	[ -d "$INITRAMFS" ] || [ -f "$INITRAMFS" ] || \
+		die "initramfs not found: $INITRAMFS"
 	"$WORK_DIR/linux/scripts/config" --file "$OUT/.config" --set-str INITRAMFS_SOURCE "$INITRAMFS"
 fi
 if [ -n "$BUILTIN_DTB" ]; then

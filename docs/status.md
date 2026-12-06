@@ -19,10 +19,13 @@
 ### uefi-dev
 
 - 完整链路已验证：ABL → Mu UEFI → UniXNU → ESP 内核 → Fedora 45。
+- 项目构建产物 `170d1506…` 已上机验证（2026-12-06 20:40），启动约 60 s 到 SSH。
 - systemd `running`，无失败单元；67 个 Fedora 模块加载；Wi-Fi ath12k 固件加载。
 - USB NCM `usb0` = 192.168.42.1，SSH 可用；USB 设备名为 `nuwa linux`。
 - 必需参数：`iommu.passthrough=0`、`msm.modeset=0`、
   `initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init`、`fbcon=font:TER16x32`。
+- UEFI initramfs 固定为已验证的 `uefi/config/initramfs-verified.cpio`；交接对解包足迹敏感，
+  组合路径仅作实验（见 [verification.md](verification.md)）。
 - 显示为 efifb 1440x2000；msm/DPU/DSI 尚未在 UEFI 路线接管。
 
 ## 已知缺口

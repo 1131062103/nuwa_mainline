@@ -4,12 +4,16 @@ BB=/bin/busybox
 ROOT_PART=/dev/sda33
 export PATH=/bin:/sbin:/usr/bin:/usr/sbin
 
+# Create the mount points even if the initramfs was packed without them.
+$BB mkdir -p /proc /sys /dev /run /tmp /newroot
+
 $BB mount -t proc proc /proc 2>/dev/null
 $BB mount -t sysfs sysfs /sys 2>/dev/null
 $BB mount -t devtmpfs devtmpfs /dev 2>/dev/null
-$BB mkdir -p /dev/pts /newroot
+$BB mkdir -p /dev/pts
 $BB mount -t devpts devpts /dev/pts 2>/dev/null
-exec >/dev/tty0 2>&1
+# Only redirect if the VT exists: a failed exec redirection kills PID 1.
+[ -c /dev/tty0 ] && exec >/dev/tty0 2>&1
 
 echo "=== NUWA rootfs: waiting for $ROOT_PART ==="
 n=0
