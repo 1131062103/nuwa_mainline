@@ -16,6 +16,7 @@ ABL → boot.img (header v4)
 | `config/boot.config` | 已验证的完整 kconfig（内建 DTB、UFS、USB、DRM） |
 | `config/boot.cmdline` | 已验证的 boot.img cmdline |
 | `initramfs/diag/init` | 诊断 init：USB 网络、telnet、HTTP、dmesg |
+| `combined/` | 合体 BOOT：原厂 A 槽内核 + selector + Mu UEFI（实验，仅 RAM 测试） |
 | `artifacts/nuwa-boot-7.3.0-sm8550.img` | 自动进入 rootfs 的启动镜像 |
 | `artifacts/nuwa-diag-7.3.0-sm8550.img` | 诊断镜像，不执行 switch_root |
 
@@ -46,6 +47,22 @@ git switch boot-dev
 4. 用诊断 init 重建同一个 build 目录的 initramfs，打包 `nuwa-diag-*.img`。
 
 内核版本固定为 `7.3.0-sm8550`，不能带 `+` 或 `-dirty` 后缀，否则 Fedora 模块的 vermagic 不匹配。
+
+## 合体 BOOT（实验）
+
+`combined/` 在原厂 A 槽内核入口前插入 selector：开机 5 秒菜单选择 Android 原厂启动或 UEFI（BootShim + Mu UEFI）。当前只用 `fastboot boot` 做 RAM 测试，不写分区。
+
+原有单 Linux 镜像（`boot/artifacts/nuwa-boot-7.3.0-sm8550.img`，写 boot_b）仍由 `./build.sh all` 构建，不受影响；`combined/` 是额外的 A 槽入口。Android 侧以原厂 `boot.img` 为输入，MIUI 和 HyperOS 都可以构建，前提是与活动槽的 `vendor_boot`/`init_boot` 匹配；MIUI14 已实机验证，HyperOS3 待系统装上后验证。
+
+```sh
+STOCK_BOOT=/path/to/boot_a.img \
+UEFI_FD=/path/to/SILICIUM_UEFI.fd \
+BOOTSHIM=/path/to/BootShim.bin \
+./build.sh combined all
+CONFIRM=1 ./build.sh combined test
+```
+
+详见 [combined/README.md](combined/README.md)。
 
 ## 上机
 

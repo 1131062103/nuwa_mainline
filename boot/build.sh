@@ -149,11 +149,15 @@ case "${1:-all}" in
 	verify) verify "${2:-$ART}" ;;
 	flash) shift || true; flash_image "${1:-}" flash ;;
 	boot) shift || true; flash_image "${1:-}" boot ;;
+	combined)
+		shift || true
+		exec "$SCHEME_DIR/combined/build.sh" "$@"
+		;;
 	manifest)
 		( cd "$ART" && sha256sum ./*.img > SHA256SUMS )
 		cat "$ART/SHA256SUMS"
 		;;
 	*)
-		die "unknown boot command: $1 (all|kernel|diag|image|verify|release|flash|boot|manifest)"
+		die "unknown boot command: $1 (all|kernel|diag|image|verify|release|flash|boot|manifest|combined)"
 		;;
 esac
