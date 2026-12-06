@@ -252,3 +252,31 @@ rsync 流程，建议先备份设备上的 `/lib/modules/7.3.0-sm8550`。
   rootfs/*），通过；
 - LFS 预览：5 个 EFI + 8 个 IMG 共 326 MB，而当前仓库 pack 约 61 MB，
   结论见 `docs/artifacts.md`：默认改用 Release 附件，不做 LFS 历史重写。
+
+## 2026-12-06 23:30 拆分补丁序列成为 source of truth
+
+- `kernel/patches/` 现在是 `01-arch` … `08-other` + `0002`，
+  `series` 为应用顺序；整块 `0001` 已从工作树删除（仍在 git 历史中）。
+- `tools/regen-kernel-patches.sh` 以“固定提交 + scheme 补丁 + 0002”为基线，
+  对比编辑后的 `work/linux`，重新生成 8 个子补丁；写回前会用新序列
+  重新应用并逐文件比较。临时树默认放 `/var/tmp`，避免耗尽 `/tmp` 的 inode。
+- 无编辑时重生成 29 个文件、8 个补丁，验证通过。
+- `./build.sh sources --force` 能按 `series` 应用新补丁（uefi 含 0002，
+  boot 跳过 0002）；`./build.sh kernel` 重建的 `Image` 为
+  `b424b0fd2fa6652a445cf2ece4c61b6d63a39c73257cae1700455a1569e20d6b`，
+  与当前部署/已验证内核**逐字节一致**。
+- 整块补丁仍可生成：`./build.sh patches-merge`。上游审查时按子系统补
+  commit message / `Signed-off-by` 即可。
+
+## 2026-12-06 23:30 版本化 deploy
+
+- `uefi/config/unixnu.toml` 增加 `previous` 项；菜单共 5 项：
+  `fedora`、`previous`、`efifb-fallback`、`known-good`、`debug`。
+- `./build.sh deploy` 在替换当前内核前，把 ESP 上的旧内核复制为
+  `NUWA-Linux-previous.efi`（`cp` + `cmp` + `mv`），最后才原子替换当前内核。
+- 已部署验证：
+  - `/EFI/Linux/NUWA-Linux-7.3.0-sm8550.efi` = `b424b0fd…`
+  - `/EFI/Linux/NUWA-Linux-previous.efi` = `b424b0fd…`（首次部署即当前内核）
+  - `/EFI/Linux/NUWA-Linux-efi7-known-good.efi` = `a4d44428…`（未变）
+  - `/EFI/UniXNU/unixnu.toml` = `3e6b8c2a…`，5 个 entry id 无重复
+- 回退：UniXNU 选 `previous`；更老的回退仍是 `known-good`。

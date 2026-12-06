@@ -63,6 +63,10 @@ ABL
 - 已验证参数：`iommu.passthrough=0`、`fbcon=font:TER16x32`；efifb 回退项额外带
   `msm.modeset=0` + `initcall_blacklist=...`。
 - 显示默认是 msm DRM；`efifb-fallback` 菜单项保留旧参数。
+- 菜单项：`fedora`（默认）、`previous`（上次 deploy 的内核）、
+  `efifb-fallback`、`known-good`、`debug`。`deploy` 在替换当前内核前，
+  把旧内核复制为 `/EFI/Linux/NUWA-Linux-previous.efi`，因此每次更新都有
+  上一版可回退。
 
 ### DTB 交接
 
