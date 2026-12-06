@@ -11,7 +11,7 @@
 
 | 文件 | 内容 | 使用分支 |
 | --- | --- | --- |
-| `patches/0001-nuwa-kernel-support.patch` | 内建 DTB 机制、`sm8550-xiaomi-nuwa-ufs.dts`、DSI/面板调参、USB DWC3/PHY、interconnect 诊断、SMMU 修正 | 两个方案共用 |
+| `patches/0001-nuwa-kernel-support.patch` | 内建 DTB 机制、`sm8550-xiaomi-nuwa-ufs.dts`、DSI/DPU/面板/GDSC、USB DWC3/PHY、interconnect、SMMU、ath11k 与音频修正（29 个文件） | 两个方案共用 |
 | `patches/0002-uefi-efifb-switchroot.patch` | EFI framebuffer 高度 clamp、g_ether 设备名 | uefi-dev 追加 |
 
 补丁相对固定提交 `KERNEL_COMMIT` 生成。新增改动应更新补丁，不要直接把修改后的整棵内核树提交进仓库。
