@@ -1,0 +1,76 @@
+diff --git a/drivers/interconnect/Kconfig b/drivers/interconnect/Kconfig
+index 882dcb0b4a5b..0861a25bb172 100644
+--- a/drivers/interconnect/Kconfig
++++ b/drivers/interconnect/Kconfig
+@@ -22,6 +22,19 @@ config INTERCONNECT_CLK
+ 	help
+ 	  Support for wrapping clocks into the interconnect nodes.
+ 
++config NUWA_KEEP_ICC_INIT
++	bool "nuwa diag: keep bootloader interconnect votes"
++	depends on INTERCONNECT
++	help
++	  Diagnostic hack for Xiaomi 13 Pro (nuwa) mainline RAM-boot images.
++	  icc_sync_state() normally drops the bandwidth votes that the
++	  bootloader left in the interconnect hardware; on this device that
++	  powers down the display NoC path and blanks the screen.  With this
++	  option the votes are preserved while the interconnect providers
++	  still register, so SCM/SMMU/USB device links can become ready.
++
++	  Only for the diagnostic image; say N otherwise.
++
+ config INTERCONNECT_KUNIT_TEST
+ 	tristate "KUnit tests for Interconnect framework"
+ 	depends on KUNIT
+diff --git a/drivers/interconnect/core.c b/drivers/interconnect/core.c
+index 4aa991a54101..3c2837315c25 100644
+--- a/drivers/interconnect/core.c
++++ b/drivers/interconnect/core.c
+@@ -1217,8 +1217,8 @@ static int of_count_icc_providers(struct device_node *np)
+ 
+ void icc_sync_state(struct device *dev)
+ {
+-	struct icc_provider *p;
+-	struct icc_node *n;
++	struct icc_provider *p __maybe_unused;
++	struct icc_node *n __maybe_unused;
+ 	static int count;
+ 
+ 	count++;
+@@ -1228,6 +1228,16 @@ void icc_sync_state(struct device *dev)
+ 
+ 	mutex_lock(&icc_lock);
+ 	mutex_lock(&icc_bw_lock);
++#ifdef CONFIG_NUWA_KEEP_ICC_INIT
++	/*
++	 * nuwa diag: keep the bandwidth votes the bootloader programmed.
++	 * Dropping them powers down the display NoC path and blanks the
++	 * screen, which makes the RAM-only diagnostic image useless.
++	 * Leave synced_state false so the initial votes keep acting as a
++	 * floor for any later bandwidth aggregation as well.
++	 */
++	dev_info(dev, "nuwa: keeping bootloader interconnect votes\n");
++#else
+ 	synced_state = true;
+ 	list_for_each_entry(p, &icc_providers, provider_list) {
+ 		dev_dbg(p->dev, "interconnect provider is in synced state\n");
+@@ -1240,6 +1250,7 @@ void icc_sync_state(struct device *dev)
+ 			}
+ 		}
+ 	}
++#endif /* CONFIG_NUWA_KEEP_ICC_INIT */
+ 	mutex_unlock(&icc_bw_lock);
+ 	mutex_unlock(&icc_lock);
+ }
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+index 795e8ec7e8fa..483e9e4147b3 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+@@ -426,6 +426,7 @@ static const struct of_device_id qcom_smmu_client_of_match[] __maybe_unused = {
+ 	{ .compatible = "qcom,sm8150-mdss" },
+ 	{ .compatible = "qcom,sm8250-mdss" },
+ 	{ .compatible = "qcom,sm8450-mdss" },
++	{ .compatible = "qcom,sm8550-mdss" },
+ 	{ .compatible = "qcom,x1e80100-mdss" },
+ 	{ }
+ };

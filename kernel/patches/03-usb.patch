@@ -1,0 +1,457 @@
+diff --git a/drivers/usb/dwc3/core.c b/drivers/usb/dwc3/core.c
+index fd5c2cd36c59..85e6c5abcaaf 100644
+--- a/drivers/usb/dwc3/core.c
++++ b/drivers/usb/dwc3/core.c
+@@ -9,6 +9,7 @@
+  */
+ 
+ #include <linux/clk.h>
++#include <linux/debugfs.h>
+ #include <linux/version.h>
+ #include <linux/module.h>
+ #include <linux/kernel.h>
+@@ -575,6 +576,14 @@ int dwc3_event_buffers_setup(struct dwc3 *dwc)
+ 	/* Clear any stale event */
+ 	reg = dwc3_readl(dwc, DWC3_GEVNTCOUNT(0));
+ 	dwc3_writel(dwc, DWC3_GEVNTCOUNT(0), reg);
++
++	dev_info(dwc->dev,
++		 "NUWAUSB evbuf: dma=%pad len=%u ADRLO=%08x ADRHI=%08x SIZ=%08x CNT=%08x\n",
++		 &evt->dma, evt->length,
++		 dwc3_readl(dwc, DWC3_GEVNTADRLO(0)),
++		 dwc3_readl(dwc, DWC3_GEVNTADRHI(0)),
++		 dwc3_readl(dwc, DWC3_GEVNTSIZ(0)),
++		 dwc3_readl(dwc, DWC3_GEVNTCOUNT(0)));
+ 	return 0;
+ }
+ 
+@@ -630,6 +639,11 @@ static void dwc3_cache_hwparams(struct dwc3 *dwc)
+ 
+ 	if (DWC3_IP_IS(DWC32))
+ 		parms->hwparams9 = dwc3_readl(dwc, DWC3_GHWPARAMS9);
++
++	dev_info(dwc->dev,
++		 "NUWAUSB version=%08x hwparams0=%08x hwparams1=%08x hwparams3=%08x\n",
++		 dwc3_readl(dwc, DWC3_GSNPSID),
++		 parms->hwparams0, parms->hwparams1, parms->hwparams3);
+ }
+ 
+ static void dwc3_config_soc_bus(struct dwc3 *dwc)
+@@ -2273,6 +2287,108 @@ static void dwc3_get_usb_power_supply(struct dwc3 *dwc)
+ 	spin_unlock_irqrestore(&dwc->lock, flags);
+ }
+ 
++/*
++ * nuwa bring-up diagnostics: dump the controller and EP0 TRB state on demand
++ * from userspace:
++ *
++ *	echo 1 > /sys/kernel/debug/nuwa_dwc3_dump
++ *
++ * Every line is prefixed with NUWAUSB so the diag init can grep it.
++ */
++static struct dwc3 *nuwa_diag_dwc;
++
++static void nuwa_diag_dwc3_dump(struct dwc3 *dwc)
++{
++	u32 gctl, dcfg, dctl, dsts, g2, g3, evcnt, evsiz;
++	int i;
++
++	gctl = dwc3_readl(dwc, DWC3_GCTL);
++	dcfg = dwc3_readl(dwc, DWC3_DCFG);
++	dctl = dwc3_readl(dwc, DWC3_DCTL);
++	dsts = dwc3_readl(dwc, DWC3_DSTS);
++	g2 = dwc3_readl(dwc, DWC3_GUSB2PHYCFG(0));
++	g3 = dwc3_readl(dwc, DWC3_GUSB3PIPECTL(0));
++	evcnt = dwc3_readl(dwc, DWC3_GEVNTCOUNT(0));
++	evsiz = dwc3_readl(dwc, DWC3_GEVNTSIZ(0));
++
++	dev_info(dwc->dev, "NUWAUSB dwc3 gctl=%08x dcfg=%08x dctl=%08x\n",
++		 gctl, dcfg, dctl);
++	dev_info(dwc->dev, "NUWAUSB dwc3 dsts=%08x spd=%u lkst=%u hlt=%u susp=%u\n",
++		 dsts, dsts & DWC3_DSTS_CONNECTSPD,
++		 DWC3_DSTS_USBLNKST(dsts), !!(dsts & DWC3_DSTS_DEVCTRLHLT),
++		 !!(g2 & DWC3_GUSB2PHYCFG_SUSPHY));
++	dev_info(dwc->dev, "NUWAUSB dwc3 g2=%08x g3=%08x evc=%08x evs=%08x\n",
++		 g2, g3, evcnt, evsiz);
++
++	if (dwc->ep0_trb) {
++		for (i = 0; i < 2; i++) {
++			struct dwc3_trb *trb = &dwc->ep0_trb[i];
++
++			dev_info(dwc->dev,
++				 "NUWAUSB dwc3 t%d=%08x %08x %08x %08x hwo=%u\n",
++				 i, trb->bpl, trb->bph, trb->size, trb->ctrl,
++				 !!(trb->ctrl & DWC3_TRB_CTRL_HWO));
++		}
++	}
++
++	dev_info(dwc->dev, "NUWAUSB dwc3 ep0 st=%d nx=%d lk=%d pu=%d\n",
++		 dwc->ep0state, dwc->ep0_next_event, dwc->link_state,
++		 dwc->pullups_connected);
++
++	if (dwc->eps[0] && dwc->eps[1])
++		dev_info(dwc->dev,
++			 "NUWAUSB dwc3 fl0=%08x ri0=%u fl1=%08x ri1=%u\n",
++			 dwc->eps[0]->flags, dwc->eps[0]->resource_index,
++			 dwc->eps[1]->flags, dwc->eps[1]->resource_index);
++
++	dev_info(dwc->dev, "NUWAUSB dwc3 dc0=%08x dc1=%08x\n",
++		 dwc3_readl(dwc, DWC3_DEPCMD(0)),
++		 dwc3_readl(dwc, DWC3_DEPCMD(1)));
++
++	{
++		extern u32 nuwa_diag_evt_cnt[9][16];
++		int e;
++
++		for (e = 0; e < 2; e++)
++			dev_info(dwc->dev,
++				 "NUWAUSB evct ep%d %u %u %u %u %u %u %u %u\n", e,
++				 nuwa_diag_evt_cnt[e][0], nuwa_diag_evt_cnt[e][1],
++				 nuwa_diag_evt_cnt[e][2], nuwa_diag_evt_cnt[e][3],
++				 nuwa_diag_evt_cnt[e][4], nuwa_diag_evt_cnt[e][5],
++				 nuwa_diag_evt_cnt[e][6], nuwa_diag_evt_cnt[e][7]);
++		dev_info(dwc->dev,
++			 "NUWAUSB evct dev %u %u %u %u %u %u %u %u\n",
++			 nuwa_diag_evt_cnt[8][0], nuwa_diag_evt_cnt[8][1],
++			 nuwa_diag_evt_cnt[8][2], nuwa_diag_evt_cnt[8][3],
++			 nuwa_diag_evt_cnt[8][4], nuwa_diag_evt_cnt[8][5],
++			 nuwa_diag_evt_cnt[8][6], nuwa_diag_evt_cnt[8][7]);
++	}
++}
++
++static ssize_t nuwa_diag_dwc3_write(struct file *file, const char __user *ubuf,
++				    size_t count, loff_t *ppos)
++{
++	if (nuwa_diag_dwc)
++		nuwa_diag_dwc3_dump(nuwa_diag_dwc);
++
++	return count;
++}
++
++static const struct file_operations nuwa_diag_dwc3_fops = {
++	.write	= nuwa_diag_dwc3_write,
++};
++
++static void nuwa_diag_dwc3_register(struct dwc3 *dwc)
++{
++	nuwa_diag_dwc = dwc;
++
++	if (!debugfs_initialized())
++		return;
++
++	debugfs_create_file("nuwa_dwc3_dump", 0200, NULL, NULL,
++			    &nuwa_diag_dwc3_fops);
++}
++
+ int dwc3_core_probe(const struct dwc3_probe_data *data)
+ {
+ 	struct dwc3		*dwc = data->dwc;
+@@ -2418,6 +2534,8 @@ int dwc3_core_probe(const struct dwc3_probe_data *data)
+ 
+ 	dma_set_max_seg_size(dev, UINT_MAX);
+ 
++	nuwa_diag_dwc3_register(dwc);
++
+ 	return 0;
+ 
+ err_exit_debugfs:
+diff --git a/drivers/usb/dwc3/dwc3-qcom.c b/drivers/usb/dwc3/dwc3-qcom.c
+index ac68b4218b56..7064d4685894 100644
+--- a/drivers/usb/dwc3/dwc3-qcom.c
++++ b/drivers/usb/dwc3/dwc3-qcom.c
+@@ -7,6 +7,7 @@
+ #include <linux/io.h>
+ #include <linux/of.h>
+ #include <linux/clk.h>
++#include <linux/debugfs.h>
+ #include <linux/irq.h>
+ #include <linux/of_clk.h>
+ #include <linux/module.h>
+@@ -607,6 +608,44 @@ static struct dwc3_glue_ops dwc3_qcom_glue_ops = {
+ 	.pre_run_stop	= dwc3_qcom_run_stop_notifier,
+ };
+ 
++/*
++ * nuwa bring-up diagnostics: dump the QSCRATCH block on demand:
++ *
++ *	echo 1 > /sys/kernel/debug/nuwa_qscratch_dump
++ */
++static struct dwc3_qcom *nuwa_diag_qcom;
++
++static void nuwa_diag_qscratch_dump(struct dwc3_qcom *qcom)
++{
++	void __iomem *q = qcom->qscratch_base;
++	u32 hs_phy_ctrl;
++
++	hs_phy_ctrl = readl(q + QSCRATCH_HS_PHY_CTRL);
++
++	dev_info(qcom->dev, "NUWAUSB qscr 00=%08x 04=%08x 08=%08x 0c=%08x\n",
++		 readl(q + 0x00), readl(q + 0x04), readl(q + 0x08), readl(q + 0x0c));
++	dev_info(qcom->dev, "NUWAUSB qscr 10=%08x 14=%08x 18=%08x 1c=%08x\n",
++		 hs_phy_ctrl, readl(q + 0x14), readl(q + 0x18), readl(q + 0x1c));
++	dev_info(qcom->dev, "NUWAUSB qscr 20=%08x 24=%08x role=%d vbus=%u sess=%u\n",
++		 readl(q + 0x20), readl(q + 0x24), qcom->current_role,
++		 !!(hs_phy_ctrl & UTMI_OTG_VBUS_VALID),
++		 !!(hs_phy_ctrl & SW_SESSVLD_SEL));
++}
++
++static ssize_t nuwa_diag_qscratch_write(struct file *file,
++					const char __user *ubuf,
++					size_t count, loff_t *ppos)
++{
++	if (nuwa_diag_qcom)
++		nuwa_diag_qscratch_dump(nuwa_diag_qcom);
++
++	return count;
++}
++
++static const struct file_operations nuwa_diag_qscratch_fops = {
++	.write	= nuwa_diag_qscratch_write,
++};
++
+ static int dwc3_qcom_probe(struct platform_device *pdev)
+ {
+ 	struct dwc3_probe_data	probe_data = {};
+@@ -720,6 +759,11 @@ static int dwc3_qcom_probe(struct platform_device *pdev)
+ 
+ 	qcom->is_suspended = false;
+ 
++	nuwa_diag_qcom = qcom;
++	if (debugfs_initialized())
++		debugfs_create_file("nuwa_qscratch_dump", 0200, NULL, NULL,
++				    &nuwa_diag_qscratch_fops);
++
+ 	return 0;
+ 
+ remove_core:
+diff --git a/drivers/usb/dwc3/ep0.c b/drivers/usb/dwc3/ep0.c
+index 46a34c4a046b..55bdcc1cb05f 100644
+--- a/drivers/usb/dwc3/ep0.c
++++ b/drivers/usb/dwc3/ep0.c
+@@ -45,6 +45,10 @@ static void dwc3_ep0_prepare_one_trb(struct dwc3_ep *dep,
+ 	if (chain)
+ 		dep->trb_enqueue++;
+ 
++	dev_info(dwc->dev,
++		 "NUWAUSB ep0 trb buf=%pad len=%u type=%08x enq=%d\n",
++		 &buf_dma, len, type, dep->trb_enqueue);
++
+ 	trb->bpl = lower_32_bits(buf_dma);
+ 	trb->bph = upper_32_bits(buf_dma);
+ 	trb->size = len;
+@@ -68,8 +72,12 @@ static int dwc3_ep0_start_trans(struct dwc3_ep *dep)
+ 	struct dwc3			*dwc;
+ 	int				ret;
+ 
+-	if (dep->flags & DWC3_EP_TRANSFER_STARTED)
++	if (dep->flags & DWC3_EP_TRANSFER_STARTED) {
++		dev_info(dep->dwc->dev,
++			 "NUWAUSB ep0 start_trans dep=%d SKIPPED fl=%08x\n",
++			 dep->number, dep->flags);
+ 		return 0;
++	}
+ 
+ 	dwc = dep->dwc;
+ 
+@@ -78,6 +86,10 @@ static int dwc3_ep0_start_trans(struct dwc3_ep *dep)
+ 	params.param1 = lower_32_bits(dwc->ep0_trb_addr);
+ 
+ 	ret = dwc3_send_gadget_ep_cmd(dep, DWC3_DEPCMD_STARTTRANSFER, &params);
++	dev_info(dwc->dev,
++		 "NUWAUSB ep0 start_trans dep=%d ret=%d trb=%pad started=%u\n",
++		 dep->number, ret, &dwc->ep0_trb_addr,
++		 !!(dep->flags & DWC3_EP_TRANSFER_STARTED));
+ 	if (ret < 0)
+ 		return ret;
+ 
+@@ -230,6 +242,9 @@ void dwc3_ep0_stall_and_restart(struct dwc3 *dwc)
+ {
+ 	struct dwc3_ep		*dep;
+ 
++	dev_info(dwc->dev, "NUWAUSB ep0 STALL (state=%d conn=%d)\n",
++		 dwc->ep0state, dwc->connected);
++
+ 	/* reinitialize physical ep1 */
+ 	dep = dwc->eps[1];
+ 	dep->flags &= DWC3_EP_RESOURCE_ALLOCATED;
+@@ -839,6 +854,13 @@ static void dwc3_ep0_inspect_setup(struct dwc3 *dwc,
+ 	int ret = -EINVAL;
+ 	u32 len;
+ 
++	dev_info(dwc->dev,
++		 "NUWAUSB setup bm=%02x br=%02x wv=%04x wi=%04x wl=%04x conn=%d drv=%d soft=%d\n",
++		 ctrl->bRequestType, ctrl->bRequest,
++		 le16_to_cpu(ctrl->wValue), le16_to_cpu(ctrl->wIndex),
++		 le16_to_cpu(ctrl->wLength), dwc->connected,
++		 !!dwc->gadget_driver, dwc->softconnect);
++
+ 	if (!dwc->gadget_driver || !dwc->softconnect || !dwc->connected)
+ 		goto out;
+ 
+@@ -892,6 +914,9 @@ static void dwc3_ep0_complete_data(struct dwc3 *dwc,
+ 		return;
+ 
+ 	status = DWC3_TRB_SIZE_TRBSTS(trb->size);
++	dev_info(dwc->dev,
++		 "NUWAUSB ep0 complete_data trbsize=%08x sts=%u\n",
++		 trb->size, status);
+ 	if (status == DWC3_TRBSTS_SETUP_PENDING) {
+ 		dwc->setup_packet_pending = true;
+ 		if (r)
+@@ -970,6 +995,9 @@ static void dwc3_ep0_xfer_complete(struct dwc3 *dwc,
+ {
+ 	struct dwc3_ep		*dep = dwc->eps[event->endpoint_number];
+ 
++	dev_info(dwc->dev, "NUWAUSB ep0 xfercomplete ep=%u prev_state=%d\n",
++		 event->endpoint_number, dwc->ep0state);
++
+ 	dep->flags &= ~DWC3_EP_TRANSFER_STARTED;
+ 	dep->resource_index = 0;
+ 	dwc->setup_packet_pending = false;
+@@ -998,6 +1026,10 @@ static void __dwc3_ep0_do_control_data(struct dwc3 *dwc,
+ 	int			ret;
+ 
+ 	req->direction = !!dep->number;
++	dev_info(dwc->dev,
++		 "NUWAUSB ep0 do_data dep=%d len=%u dir=%d state=%d\n",
++		 dep->number, req->request.length, req->direction,
++		 dwc->ep0state);
+ 
+ 	if (req->request.length == 0) {
+ 		if (!req->direction)
+@@ -1163,6 +1195,9 @@ static void dwc3_ep0_xfernotready(struct dwc3 *dwc,
+ 		 * Phase we already have started and issue SetStall on the
+ 		 * control endpoint.
+ 		 */
++		dev_info(dwc->dev,
++			 "NUWAUSB nrdy DATA expect_in=%d ep=%u\n",
++			 dwc->ep0_expect_in, event->endpoint_number);
+ 		if (dwc->ep0_expect_in != event->endpoint_number) {
+ 			struct dwc3_ep	*dep = dwc->eps[dwc->ep0_expect_in];
+ 
+diff --git a/drivers/usb/dwc3/gadget.c b/drivers/usb/dwc3/gadget.c
+index ee837235630a..998525165d5f 100644
+--- a/drivers/usb/dwc3/gadget.c
++++ b/drivers/usb/dwc3/gadget.c
+@@ -441,6 +441,11 @@ int dwc3_send_gadget_ep_cmd(struct dwc3_ep *dep, unsigned int cmd,
+ 
+ 		if (ret != -ETIMEDOUT)
+ 			dwc3_gadget_ep_get_transfer_index(dep);
++
++		dev_info(dwc->dev,
++			 "NUWAUSB epcmd ep=%d ret=%d status=%d ri=%u fl=%08x\n",
++			 dep->number, ret, cmd_status, dep->resource_index,
++			 dep->flags);
+ 	}
+ 
+ 	if (DWC3_DEPCMD_CMD(cmd) == DWC3_DEPCMD_ENDTRANSFER &&
+@@ -2817,6 +2822,18 @@ static int dwc3_gadget_soft_connect(struct dwc3 *dwc)
+ 	return dwc3_gadget_run_stop(dwc, true);
+ }
+ 
++static void nuwa_usb_dump_regs(struct dwc3 *dwc, const char *tag)
++{
++	dev_info(dwc->dev,
++		 "NUWAUSB %s: runstop=%u halt=%u DCTL=%08x DSTS=%08x GEVNTCNT=%08x\n",
++		 tag,
++		 !!(dwc3_readl(dwc, DWC3_DCTL) & DWC3_DCTL_RUN_STOP),
++		 !!(dwc3_readl(dwc, DWC3_DSTS) & DWC3_DSTS_DEVCTRLHLT),
++		 dwc3_readl(dwc, DWC3_DCTL),
++		 dwc3_readl(dwc, DWC3_DSTS),
++		 dwc3_readl(dwc, DWC3_GEVNTCOUNT(0)));
++}
++
+ static int dwc3_gadget_pullup(struct usb_gadget *g, int is_on)
+ {
+ 	struct dwc3		*dwc = gadget_to_dwc(g);
+@@ -2826,6 +2843,8 @@ static int dwc3_gadget_pullup(struct usb_gadget *g, int is_on)
+ 
+ 	dwc->softconnect = is_on;
+ 
++	nuwa_usb_dump_regs(dwc, is_on ? "pullup-on-entry" : "pullup-off-entry");
++
+ 	/*
+ 	 * Avoid issuing a runtime resume if the device is already in the
+ 	 * suspended state during gadget disconnect.  DWC3 gadget was already
+@@ -2865,6 +2884,8 @@ static int dwc3_gadget_pullup(struct usb_gadget *g, int is_on)
+ 		ret = dwc3_gadget_soft_connect(dwc);
+ 	mutex_unlock(&dwc->connect_mutex);
+ 
++	nuwa_usb_dump_regs(dwc, is_on ? "pullup-on-done" : "pullup-off-done");
++
+ 	pm_runtime_put(dwc->dev);
+ 
+ 	return ret;
+@@ -4145,6 +4166,7 @@ static void dwc3_gadget_disconnect_interrupt(struct dwc3 *dwc)
+ {
+ 	int			reg;
+ 
++	dev_info(dwc->dev, "NUWAUSB disconnect irq\n");
+ 	dwc->suspended = false;
+ 
+ 	dwc3_gadget_set_link_state(dwc, DWC3_LINK_STATE_RX_DET);
+@@ -4178,6 +4200,7 @@ static void dwc3_gadget_reset_interrupt(struct dwc3 *dwc)
+ {
+ 	u32			reg;
+ 
++	dev_info(dwc->dev, "NUWAUSB reset irq\n");
+ 	dwc->suspended = false;
+ 
+ 	/* The controller is recovered. */
+@@ -4264,12 +4287,16 @@ static void dwc3_gadget_conndone_interrupt(struct dwc3 *dwc)
+ 	u8			lanes = 1;
+ 	u8			speed;
+ 
++	dev_info(dwc->dev, "NUWAUSB conndone irq (softconnect=%d)\n",
++		 dwc->softconnect);
++
+ 	if (!dwc->softconnect)
+ 		return;
+ 
+ 	reg = dwc3_readl(dwc, DWC3_DSTS);
+ 	speed = reg & DWC3_DSTS_CONNECTSPD;
+ 	dwc->speed = speed;
++	dev_info(dwc->dev, "NUWAUSB conndone speed=%u dsts=%08x\n", speed, reg);
+ 
+ 	if (DWC3_IP_IS(DWC32))
+ 		lanes = DWC3_DSTS_CONNLANES(reg) + 1;
+@@ -4602,6 +4629,8 @@ static void dwc3_process_event_entry(struct dwc3 *dwc,
+ 		dev_err(dwc->dev, "UNKNOWN IRQ type %d\n", event->raw);
+ }
+ 
++u32 nuwa_diag_evt_cnt[9][16];
++
+ static irqreturn_t dwc3_process_event_buf(struct dwc3_event_buffer *evt)
+ {
+ 	struct dwc3 *dwc = evt->dwc;
+@@ -4615,9 +4644,30 @@ static irqreturn_t dwc3_process_event_buf(struct dwc3_event_buffer *evt)
+ 
+ 	while (left > 0) {
+ 		union dwc3_event event;
++		static int nuwa_evt_no;
+ 
+ 		event.raw = *(u32 *) (evt->cache + evt->lpos);
+ 
++		if (event.type.is_devspec)
++			nuwa_diag_evt_cnt[8][event.devt.type & 0xf]++;
++		else
++			nuwa_diag_evt_cnt[event.depevt.endpoint_number & 7]
++					  [event.depevt.endpoint_event & 0xf]++;
++
++		if (nuwa_evt_no < 150) {
++			nuwa_evt_no++;
++			/* endpoint events are already reported by the ep0/ep
++			 * instrumentation; keep only device events (reset,
++			 * connect-done, suspend) to keep the console short.
++			 */
++			if (event.type.is_devspec &&
++			    event.type.type == DWC3_EVENT_TYPE_DEV)
++				dev_info(dwc->dev,
++					 "NUWAUSB ev dev code=%u info=%u\n",
++					 event.devt.type,
++					 event.devt.event_info);
++		}
++
+ 		dwc3_process_event_entry(dwc, &event);
+ 
+ 		/*

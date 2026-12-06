@@ -1,0 +1,129 @@
+diff --git a/sound/soc/qcom/sc8280xp.c b/sound/soc/qcom/sc8280xp.c
+index abace151345e..e805ef01e2a6 100644
+--- a/sound/soc/qcom/sc8280xp.c
++++ b/sound/soc/qcom/sc8280xp.c
+@@ -69,6 +69,9 @@ struct qcom_snd_soc_common {
+ 	int num_controls;
+ 	unsigned int codec_dai_fmt;
+ 	bool codec_sysclk_set;
++	/* Clock the codecs' PLL from BCLK (e.g. Cirrus CS35L41 on MI2S) */
++	bool codec_sysclk_bclk;
++	bool mi2s_codec_channel_map;
+ 	bool mi2s_mclk_enable;
+ 	bool mi2s_bclk_enable;
+ 	bool wcd_jack;
+@@ -180,6 +183,7 @@ static int sc8280xp_snd_init(struct snd_soc_pcm_runtime *rtd)
+ 	struct snd_soc_card *card = rtd->card;
+ 	struct snd_soc_jack *dp_jack  = NULL;
+ 	int dp_pcm_id = 0;
++	int ret;
+ 
+ 	switch (cpu_dai->id) {
+ 	case WSA_CODEC_DMA_RX_0:
+@@ -194,6 +198,20 @@ static int sc8280xp_snd_init(struct snd_soc_pcm_runtime *rtd)
+ 		snd_soc_limit_volume(card, "SpkrLeft PA Volume", 17);
+ 		snd_soc_limit_volume(card, "SpkrRight PA Volume", 17);
+ 		break;
++	case SECONDARY_MI2S_RX:
++		/*
++		 * CS35L41 amplifiers run without their DSP speaker protection
++		 * firmware, cap Digital PCM Volume at 0 dB.
++		 */
++		if (data->priv->codec_sysclk_bclk) {
++			ret = snd_soc_limit_volume(card, "B Digital PCM Volume", 816);
++			if (ret < 0)
++				return ret;
++			ret = snd_soc_limit_volume(card, "T Digital PCM Volume", 816);
++			if (ret < 0)
++				return ret;
++		}
++		break;
+ 	case DISPLAY_PORT_RX_0:
+ 		/* DISPLAY_PORT dai ids are not contiguous */
+ 		dp_pcm_id = 0;
+@@ -281,7 +299,7 @@ static int sc8280xp_snd_hw_params(struct snd_pcm_substream *substream,
+ 	struct sc8280xp_snd_data *data = snd_soc_card_get_drvdata(rtd->card);
+ 	int mclk_freq = sc8280xp_get_mclk_freq(params);
+ 	int bclk_freq = sc8280xp_get_bclk_freq(params);
+-	int ret;
++	int i, ret;
+ 
+ 	switch (cpu_dai->id) {
+ 	case PRIMARY_MI2S_RX ... QUATERNARY_MI2S_TX:
+@@ -293,10 +311,26 @@ static int sc8280xp_snd_hw_params(struct snd_pcm_substream *substream,
+ 			return ret;
+ 
+ 		if (data->priv->codec_dai_fmt) {
+-			ret = snd_soc_dai_set_fmt(codec_dai,
+-						  data->priv->codec_dai_fmt);
+-			if (ret && ret != -ENOTSUPP)
+-				return ret;
++			for_each_rtd_codec_dais(rtd, i, codec_dai) {
++				ret = snd_soc_dai_set_fmt(codec_dai,
++							  data->priv->codec_dai_fmt);
++				if (ret && ret != -ENOTSUPP)
++					return ret;
++			}
++			codec_dai = snd_soc_rtd_to_codec(rtd, 0);
++		}
++
++		if (data->priv->mi2s_codec_channel_map) {
++			/* Mono codecs in DT order: first left, second right. */
++			for_each_rtd_codec_dais(rtd, i, codec_dai) {
++				unsigned int slot = i;
++
++				ret = snd_soc_dai_set_channel_map(codec_dai, 0, NULL,
++								  1, &slot);
++				if (ret)
++					return ret;
++			}
++			codec_dai = snd_soc_rtd_to_codec(rtd, 0);
+ 		}
+ 
+ 		if (data->priv->mi2s_mclk_enable) {
+@@ -322,6 +356,21 @@ static int sc8280xp_snd_hw_params(struct snd_pcm_substream *substream,
+ 			if (ret && ret != -ENOTSUPP)
+ 				return ret;
+ 		}
++
++		if (data->priv->codec_sysclk_bclk) {
++			for_each_rtd_codec_dais(rtd, i, codec_dai) {
++				ret = snd_soc_dai_set_sysclk(codec_dai, 0, bclk_freq,
++							     SND_SOC_CLOCK_IN);
++				if (ret && ret != -ENOTSUPP)
++					return ret;
++
++				ret = snd_soc_component_set_sysclk(codec_dai->component,
++								   0, 0, bclk_freq,
++								   SND_SOC_CLOCK_IN);
++				if (ret && ret != -ENOTSUPP)
++					return ret;
++			}
++		}
+ 		break;
+ 	case PRIMARY_TDM_RX_0 ... QUINARY_TDM_TX_7:
+ 		return sc8280xp_tdm_hw_params(substream, params);
+@@ -558,6 +607,8 @@ static const struct qcom_snd_soc_common sm8550_priv_data = {
+ 	.dapm_widgets = sc8280xp_dapm_widgets,
+ 	.num_dapm_widgets = ARRAY_SIZE(sc8280xp_dapm_widgets),
+ 	.wcd_jack = true,
++	.codec_sysclk_bclk = true,
++	.mi2s_codec_channel_map = true,
+ 	/* I2S Connected to HDMI */
+ 	.mi2s_mclk_enable = true,
+ 	.mi2s_bclk_enable = true,
+diff --git a/sound/soc/soc-ops.c b/sound/soc/soc-ops.c
+index c935571d43e9..756d7a052276 100644
+--- a/sound/soc/soc-ops.c
++++ b/sound/soc/soc-ops.c
+@@ -457,7 +457,9 @@ int snd_soc_limit_volume(struct snd_soc_card *card, const char *name, int max)
+ 		struct soc_mixer_control *mc =
+ 			(struct soc_mixer_control *)kctl->private_value;
+ 
+-		if (max <= mc->max - mc->min) {
++		/* SX controls store the step count in max, not a register limit. */
++		if (max <= (kctl->info == snd_soc_info_volsw_sx ?
++			    mc->max : mc->max - mc->min)) {
+ 			mc->platform_max = max;
+ 			ret = snd_soc_clip_to_platform_max(kctl);
+ 		}
