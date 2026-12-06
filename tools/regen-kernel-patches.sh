@@ -7,6 +7,8 @@
 # the scheme patch or by 0002 are excluded; edit those patches directly.
 #
 # Usage: tools/regen-kernel-patches.sh [--check]
+# Temporary trees default to /var/tmp (NUWA_REGEN_TMP overrides); KEEP_TMP=1
+# keeps them for debugging.
 set -euo pipefail
 . "$(dirname -- "$0")/lib.sh"
 

@@ -85,7 +85,7 @@ cat /proc/cmdline
 已发布固件是 2.1 MB 的 RAM 镜像，正常用法是：
 
 ```sh
-fastboot boot uefi/firmware/Mu-nuwa-screenlog-*.img
+fastboot boot uefi/firmware/Mu-nuwa-*.img
 ```
 
 不写 `boot_b`，所以 UEFI 本身出问题不会影响 ABL 直启方案。若已经 `flash boot_b` 写入了 Mu 固件，恢复 ABL 方案就是重新把 Linux boot.img 写入 `boot_b`。
@@ -94,20 +94,36 @@ fastboot boot uefi/firmware/Mu-nuwa-screenlog-*.img
 
 - 长按电源断电，重新 `fastboot boot`。
 - 确认 fastboot 会话没有在之前失败后拒绝后续镜像；必要时 `fastboot reboot bootloader`。
-- 确认 ESP 上的 `/EFI/UniXNU/unixnu.toml` 和 `/EFI/Linux/NUWA-K-*.efi` 存在。
+- 确认 ESP 上的 `/EFI/UniXNU/unixnu.toml` 和 `/EFI/Linux/NUWA-Linux-*.efi` 存在。
+
+### 内核更新后回退
+
+每次 `./build.sh deploy` 会先把 ESP 上当前内核复制为
+`/EFI/Linux/NUWA-Linux-previous.efi`，菜单里有独立的 `previous` 项。
+回退顺序：
+
+1. UniXNU 菜单选 `previous`（上一次部署的内核，参数与默认项相同）；
+2. 选 `known-good efi7`（更老的 efifb 回退镜像）；
+3. 菜单本身坏了：长按电源进 fastboot，`fastboot boot` Mu 固件再进 UniXNU。
 
 ### UEFI 内核起来了但没到 systemd
 
-在 UniXNU 菜单选带 `initcall_debug` / `efi=debug` 的条目（如果保留），或在 `unixnu.toml` 的 `args` 里临时加上：
+在 UniXNU 菜单选 `debug` 条目（带 `initcall_debug` / `efi=debug`），或在
+`unixnu.toml` 的 `args` 里临时加上：
 
 ```
 initcall_debug efi=debug
 ```
 
-当前可用参数必须保留：
+默认 msm 路径只需要：
 
 ```
 iommu.passthrough=0
+```
+
+`efifb-fallback` 才额外需要：
+
+```
 msm.modeset=0
 initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init
 ```

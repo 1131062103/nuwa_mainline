@@ -42,6 +42,9 @@
 - 2026-12-06 已将 Mu UEFI 写入 `boot_b` 并设为 slot b：ABL 默认直接进入
   UniXNU，不再需要 `fastboot boot`。boot_b 原内容备份在
   `/tmp/nuwa-backup/boot_b-20261206-221054.img`（`33f279c7…`）。
+- `deploy` 已版本化：替换当前内核前先保留 `NUWA-Linux-previous.efi`，
+  UniXNU 菜单新增 `previous` 项；2026-12-06 23:30 部署验证
+  （current/previous 均为 `b424b0fd…`，known-good 不变）。
 
 ## 已知缺口
 
