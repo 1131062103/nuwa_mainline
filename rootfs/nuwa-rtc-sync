@@ -1,0 +1,30 @@
+#!/bin/sh
+# Write the current system clock to the PMIC RTC (rtc0) when supported.
+# The UEFI mainline kernel may expose the RTC without set_time support;
+# in that case keep userspace time (NTP/networkd) as the fallback instead
+# of failing the boot.
+exec python3 - <<"PY"
+import fcntl, struct, os, time, sys
+
+RTC_SET_TIME = 0x4024700a
+
+def main():
+    try:
+        fd = os.open("/dev/rtc0", os.O_RDWR)
+    except OSError as e:
+        print(f"nuwa-rtc-sync: /dev/rtc0 unavailable: {e}; skipping")
+        return 0
+    try:
+        t = time.gmtime()
+        v = (t.tm_sec, t.tm_min, t.tm_hour, t.tm_mday, t.tm_mon - 1,
+             t.tm_year - 1900, t.tm_wday, t.tm_yday, 0)
+        fcntl.ioctl(fd, RTC_SET_TIME, struct.pack("9i", *v))
+        print("nuwa-rtc-sync: PMIC RTC updated")
+    except OSError as e:
+        print(f"nuwa-rtc-sync: RTC set_time unsupported: {e}; keeping userspace time")
+    finally:
+        os.close(fd)
+    return 0
+
+sys.exit(main())
+PY
