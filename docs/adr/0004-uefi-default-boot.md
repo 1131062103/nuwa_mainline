@@ -1,6 +1,6 @@
 # ADR 0004：UEFI 作为 ABL 默认启动路径
 
-- 状态：计划（2026-12-06 决定，尚未写入 boot_b）
+- 状态：进行中（2026-12-06 决定；msm 与组合 initramfs 已验证，待写入 boot_b）
 - 相关：`uefi/build.sh flash`、`rootfs/nuwa-boot-success`、`docs/status.md`
 
 ## 背景
@@ -30,3 +30,9 @@ ESP 以后会放两个镜像：Linux 和 Android（后者是后续工作）。
 - 如果 Mu/ESP 损坏，恢复路径是 fastboot（`bootonce-bootloader`/按键）+
   ESP 的 known-good 菜单项；
 - Android 的 slot A 完全不动。
+
+## 更新（2026-12-06 22:20）
+
+msm DRM 和组合 initramfs 均已上机验证；菜单已切换为 fedora=msm、
+efifb-fallback、known-good、debug。下一步：用新默认再启动一次确认，
+然后备份并写入 boot_b。

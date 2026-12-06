@@ -40,9 +40,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| 已发布 EFI 内核 | `NUWA-K-7.3.0-sm8550.efi`，44,030,464 B，`a4d4442876df659fe2d122e85929ec9cc90784e3236bfcda403c56ea665d2070` |
+| 已发布 EFI 内核 | `NUWA-Linux-7.3.0-sm8550.efi`，44,030,464 B，`c24de4c4740fcece6640fcbf5be16971aaf27bd0337572abba9affe5c6565f64`（2026-12-06 21:40 起；此前为 `170d1506…`） |
 | 已发布 DTB | `nuwa-ufs.dtb`，144,393 B，`7f34bd398dddbeebba579b58c9cf7bbb17c3a7973a437eeec2b58c6ff6fa5f69` |
-| Mu UEFI 固件 | 2,136,064 B，`10c3dc9282029deedb782e1068e5fa82174d12ba32b09365cb943c4039a3ddfd` |
+| Mu UEFI 固件 | 2,136,064 B，`e752e52a70d44e82ebb8f2db12e0387f8af14133ef7324215a8ba89fc171344c`（交接前清屏；原始 `10c3dc92…` 保留） |
 | 重建候选 EFI | 44,030,464 B，`2d6d3e6ffa0d6be4c2f9e6260ed01921625d0f759bc2beaec927ef0e3272b0ff` |
 | 内建 init | 重建候选的 `/init` 为 `NUWA rootfs`，带 `/rescue` 回退 |
 | ESP 测试镜像 | 320 MiB，FAT32 4K 扇区，`fsck.fat -n` 通过，7 个文件 |
@@ -51,7 +51,7 @@
 
 - `artifacts/` 里保留 **已验证** 的 EFI 内核；`./build.sh all` 只写 `out/`，`release` 才会覆盖发布文件。
 - 重建候选与已发布文件的哈希不同，原因是构建时间戳、用户/主机和 initramfs 组合不同；两者版本字符串都是 `7.3.0-sm8550`。
-- 重建候选还没有在真机上重新启动；需要按 [status.md](status.md) 的 UEFI 检查清单验证。
+- 重建候选后来在真机上挂起，已于同日定位并修复；见下节。
 
 ## 未完成的验证
 
@@ -71,3 +71,133 @@ git switch uefi-dev && ./build.sh verify
 CONFIRM=1 ./build.sh boot
 # 确认 UniXNU 菜单和 Fedora 启动后，再 ./build.sh deploy
 ```
+
+## 2026-12-06 重建挂起定位与修复（已上机验证）
+
+现象：重建的 EFI 内核经 Mu UEFI 启动后约 33 s 日志停止，USB gadget 能枚举但 usb0 不 up；
+同一环境下归档的 efi7（`a4d44428…`）可正常启动。
+
+定位过程：
+
+1. 运行中 efi7 的 `/proc/config.gz` 与重建配置只差 `INITRAMFS_SOURCE`、`LOCALVERSION_AUTO`；
+2. `drivers/`、`arch/arm64/`、`init/`、`kernel/`、`fs/`、`block/`、`sound/` 等源码逐文件一致，
+   DTB 也一致（`7f34bd39…`）；
+3. 用同一重建内核，仅把 initramfs 换成从 efi7 镜像提取的原始 cpio → 正常启动
+   （构建元数据仍是 `#1 1970`）。
+
+结论：触发点是 **initramfs 的组合**。失败版本的 cpio 比 efi7 少 `/diag-init` 等文件，
+解包足迹差一页；Mu UEFI 交接后的某个驱动 initcall 对这点内存布局差异敏感而挂住。
+与内核源码/配置无关。
+
+修复：
+
+- 固定 `uefi/config/initramfs-verified.cpio`（1,999,360 B，
+  sha256 `81db44309372e7a17303de9722ee6257facfada6fdcb0bd400cd32f62469dea6`），
+  `uefi/build.sh` 默认使用它；`USE_COMPOSED_INITRAMFS=1` 才走 `init-rootfs` 组合实验路径；
+- `tools/mkinitramfs.sh` 重建 git 丢失的空目录（dev/proc/run/sys/tmp）并断言；
+- `init-rootfs` / `rescue` 挂载前自建目录，`exec >/dev/tty0` 加存在性保护；
+- `uefi/build.sh` 部署/打包时把 DTB 同时放到 `/EFI/UniXNU/`（菜单相对路径目录）和 ESP 根。
+
+上机验证（2026-12-06 20:40）：
+
+| 项 | 结果 |
+| --- | --- |
+| 项目构建产物 | `170d1506450003bc7a8bd9d786b563c827276695e4b8aef6acb5146251bc93bb`（44,030,464 B） |
+| 启动 | Mu UEFI → UniXNU 默认 `fedora`，约 60 s 到 SSH |
+| 内核 | `7.3.0-sm8550 #1 ... 1970`，cmdline 与 `uefi/config/unixnu.toml` 一致 |
+| 系统 | systemd running、无失败单元、67 模块、WiFi ath12k 固件、usb0 192.168.42.1、SSH |
+
+`uefi/artifacts/` 已更新为该产物；历史 known-good efi7（`a4d44428…`）保留在 ESP 的
+`known-good` 菜单项和归档中。
+
+## 2026-12-06 21:40 UEFI 控制台显示修复（已上机验证）
+
+现象：
+
+1. 内核日志从屏幕底部开始、往上滚动，菜单残留在上方；
+2. 进入系统后，任何内核日志都会让 orbital 画面整体往上顶；
+3. 3200 高的文本区会画进面板不显示的底部区域。
+
+根因：
+
+- UEFI 路线是 `efifb`，fbcon 与 orbital 共用同一块 framebuffer；
+  fbcon/EFI earlycon 每次滚动都会 `memmove` 整块 framebuffer。
+- 正常菜单项带着 `keep_bootcon`，EFI earlycon 一直存活，持续滚动整屏。
+- `earlycon=efifb` 默认从屏幕底部开始写并向上滚动。
+- 3200 的 console 不受面板可见区域限制。
+
+修复：
+
+- `uefi/patches/0001-nuwa-console-topdown.patch`：
+  EFI earlycon 从顶部开始、滚动范围限制在 2000px；fbcon 的 rows 限制在
+  2000px（framebuffer 本身仍是 3200，orbital 可全屏）。
+- `uefi/config/unixnu.toml`：fedora/known-good 使用 `loglevel=6`，去掉
+  `keep_bootcon`/`ignore_loglevel`；`debug` 项保留 verbose 参数。
+- `rootfs/nuwa-fbcon-release`：`Orbital` 启动后解绑 fbcon，仅对 `EFI VGA` 生效。
+- 固件 `Mu-nuwa-handoff-clear-e752e52a.img`：选完清屏，`StartImage` 前再次
+  `ClearScreen` 并复位光标，UEFI bring-up 输出不再留在屏幕上。
+
+验证（2026-12-06 21:40，真机）：
+
+| 项 | 结果 |
+| --- | --- |
+| 内核 | `c24de4c4740fcece6640fcbf5be16971aaf27bd0337572abba9affe5c6565f64` |
+| 固件 | `e752e52a70d44e82ebb8f2db12e0387f8af14133ef7324215a8ba89fc171344c` |
+| efifb | `mode is 1440x3200x32`，`Console: switching ... 90x62` |
+| fb0 | `1440,3200` |
+| `vtcon1` | orbital 启动后 `bind=0`（fbcon 已释放） |
+| cmdline | `earlycon=efifb console=tty0 loglevel=6 ...`，无 `keep_bootcon` |
+| 用户观察 | 菜单清屏后日志从顶部向下增长；orbital 不再被顶起；启动明显变快 |
+
+回退：菜单 `known-good efi7`（`a4d44428…`）；ESP 只保留主内核与 known-good，
+两个中间测试镜像（`prev`、`test-noclamp`）已删除。
+
+## 2026-12-06 21:50 userspace 启动与 A/B 重试计数
+
+- `nuwa-audio.service` 从 `Type=oneshot` 改为 `Type=simple`：ADSP/声卡模块
+  在后台加载，`multi-user.target`/`graphical.target` 不再等它（原先
+  `nuwa-audio.service` 在 critical chain 上占 59.3 s）。
+- 安装 Fedora 的 `qbootctl`，`qbootctl -m b` 已把 b 槽标记为
+  `Successful: 1`；`nuwa-boot-success.service` 每次启动自动执行，
+  ABL 不再扣减 `slot-retry-count:b`。
+
+验证：
+
+```text
+$ qbootctl -n b
+SLOT _b: is marked successful
+$ systemctl show -p Type nuwa-audio.service
+Type=simple
+```
+
+实测（2026-12-06 22:05，重启后）：
+
+```text
+Startup finished in 511ms (kernel) + 20.903s (userspace) = 21.415s
+graphical.target reached after 6.674s in userspace
+critical-chain: multi-user -> nuwa-usb-replug 5.065s；无 nuwa-audio
+```
+
+对比修复前的 `9.280s (kernel) + 1min 4.590s (userspace) = 1min 13.870s`。
+kernel 时间大幅下降也来自 fbcon 不再把整屏滚动刷到 framebuffer。
+
+## 2026-12-06 22:20 msm DRM 与组合 initramfs 验证
+
+| 测试 | 菜单项 | 结果 |
+| --- | --- | --- |
+| 组合 initramfs | `initramfs-test`（5） | 正常启动；`CONFIG_INITRAMFS_SOURCE` 指向组合树；SSH 25s；无失败单元 |
+| msm DRM | `msm-drm`（4） | 正常进入系统；Orbital 侧边栏不透明，和 boot_b 一致 |
+
+msm 测试的 SSH 短暂可见后断开，是用户主动关机，不是崩溃。
+
+结论：
+
+- 组合 initramfs（含 `/diag-init`）可以作为默认，不再需要 pinned cpio；
+- 去掉 `msm.modeset=0` 和 `initcall_blacklist` 后，msm DRM 可以正常接管显示。
+
+据此默认改为：
+
+- `fedora` = msm 参数；
+- `efifb-fallback` = 旧参数（`msm.modeset=0` + blacklist）；
+- 主内核 = `b424b0fd2fa6652a445cf2ece4c61b6d63a39c73257cae1700455a1569e20d6b`（组合 initramfs）；
+- `nuwa-fbcon-release` 去掉 `EFI VGA` 限制，msm/efifb 两条路径都适用。
