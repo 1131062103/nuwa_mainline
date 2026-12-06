@@ -52,6 +52,7 @@ export NUWA_LINUX_SRC=/path/to/nuwa-mainline
 ./build.sh kernel          # 只构建内核/DTB
 ./build.sh image           # 只打包
 ./build.sh verify          # 校验构建产物
+./build.sh release         # 校验 out/ 并复制到分支 artifacts/
 ```
 
 ## boot-dev

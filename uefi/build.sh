@@ -71,8 +71,8 @@ build_esp() {
 verify_efi() {
 	local file=$1
 	[ -f "$file" ] || die "missing $file"
-	file "$file" | grep -q 'ARM64' || die "$file is not an ARM64 image"
-	strings -a "$file" | grep -q 'Linux version 7\.3\.0-sm8550 ' || \
+	file "$file" | grep 'ARM64' >/dev/null || die "$file is not an ARM64 image"
+	strings -a "$file" | grep 'Linux version 7\.3\.0-sm8550 ' >/dev/null || \
 		die "$file does not contain 7.3.0-sm8550"
 	log "OK: $(basename "$file") ($(stat -c%s "$file") bytes, $(sha256 "$file"))"
 }
