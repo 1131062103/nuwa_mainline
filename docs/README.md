@@ -2,6 +2,7 @@
 
 | 文档 | 什么时候看 |
 | --- | --- |
+| [reproduce.md](reproduce.md) | 想从头复现构建、找外部输入和已验证哈希时先看这里 |
 | [architecture.md](architecture.md) | 先理解两个方案的启动链和共同层 |
 | [partitions.md](partitions.md) | 改分区、校验 GPT、处理 ESP 之前 |
 | [build.md](build.md) | 第一次构建、复现镜像、换机器 |

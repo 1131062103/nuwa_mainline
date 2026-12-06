@@ -64,6 +64,7 @@ tools/verify-live.sh        # 部署后检查运行状态
 
 | 文档 | 内容 |
 | --- | --- |
+| [docs/reproduce.md](docs/reproduce.md) | 复现入口：分支、命令、外部输入和已验证哈希 |
 | [docs/architecture.md](docs/architecture.md) | 启动链、分支关系和关键设计 |
 | [docs/partitions.md](docs/partitions.md) | GPT 布局、校验、ESP 处理与安全边界 |
 | [docs/build.md](docs/build.md) | 依赖、源码准备、内核/DTB/镜像构建、复现 |
