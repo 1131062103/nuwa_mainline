@@ -50,8 +50,8 @@ ABL
      └─ BDS → UniXNU
          └─ ESP /EFI/UniXNU/unixnu.toml
              └─ /EFI/Linux/NUWA-Linux-*.efi (EFI-stub Image)
-                 ├─ DTB = nuwa-ufs.dtb
-                 ├─ cmdline = iommu.passthrough=0, msm.modeset=0, blacklist...
+                 ├─ DTB = nuwa-ufs.dtb（完整 DTB）
+                 ├─ cmdline = iommu.passthrough=0, fbcon=font:TER16x32...
                  └─ initramfs → switch_root → Fedora 45
 ```
 
@@ -60,8 +60,35 @@ ABL
 - UEFI 固件只负责引导；Linux 的 DTB 由 UniXNU 从 ESP 读取并传给内核。
 - 内核构建时 **不**启用 `CONFIG_NUWA_FORCE_BUILTIN_DTB`，否则会覆盖 UniXNU 传入的 DTB。
 - `CONFIG_EFI_STUB=y` 让 `make Image` 直接产出可被 UEFI LoadImage 的 PE 文件。
-- 已验证参数：`iommu.passthrough=0`、`msm.modeset=0`、`initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init`、`fbcon=font:TER16x32`。
-- 显示目前是 `efifb`，不是 msm DRM；这是当前可用方案的一部分。
+- 已验证参数：`iommu.passthrough=0`、`fbcon=font:TER16x32`；efifb 回退项额外带
+  `msm.modeset=0` + `initcall_blacklist=...`。
+- 显示默认是 msm DRM；`efifb-fallback` 菜单项保留旧参数。
+
+### DTB 交接
+
+UniXNU 的 `dtb` 字段支持三种来源：
+
+- 省略：不传 DTB；
+- `firmware`：使用 UEFI 固件自带的 FDT；
+- 文件路径：从 ESP 读取完整 DTB（当前所有菜单项都是 `dtb = "nuwa-ufs.dtb"`，144,393 B）。
+
+它还会把“base DTB + 全局/条目级 DT patch”合成后，作为 `EFI_DTB_TABLE`
+配置表交给 EFI stub；patch 操作包括 `set`/`delete-prop`/`add-node`/
+`delete-node`/`overlay`。当前配置没有使用 patch，直接传完整 DTB。
+
+运行时验证（2026-12-06）：
+
+```text
+/sys/firmware/fdt        144,770 B（内核 fixup 后）
+/proc/device-tree/model  Xiaomi 13 Pro
+compatible               xiaomi,nuwaqcom,sm8550
+/sys/firmware/acpi       不存在（没有 ACPI 抢占）
+```
+
+换 DTB 不需要重编内核：把新的完整 DTB 放到 ESP 的
+`/EFI/UniXNU/nuwa-ufs.dtb`（菜单相对路径）和 `/nuwa-ufs.dtb`，重启即可。
+`CONFIG_EFI_ARMSTUB_DTB_LOADER=y` 只是允许 `dtb=` cmdline 的备用机制，
+本路径用的是 `EFI_DTB_TABLE`。
 
 ## 方案边界
 
