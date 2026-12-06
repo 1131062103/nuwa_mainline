@@ -58,24 +58,35 @@ LINUX_HOST=192.168.42.1 LINUX_USER=root ./build.sh deploy
 
 流程：备份 `unixnu.toml` → 复制内核/DTB/菜单到 `/boot` → `sync`。不动分区、槽位和 Android。
 
-写入 `boot_b`（不推荐作为日常）：
+安装为 ABL 默认启动（写入 `boot_b`，2026-12-06 起）：
 
 ```sh
 CONFIRM=1 ./build.sh flash
 ```
 
+脚本会先尝试通过运行中的 Linux 备份 `boot_b`（fastboot 模式下用
+`ALLOW_NO_BACKUP=1`，前提是已有备份），然后 `fastboot flash boot_b` +
+`--set-active=b`。原 ABL 直启镜像可用备份恢复。
+
 ## 必需参数
 
+默认（msm）：
+
 ```
-earlycon=efifb console=tty0 keep_bootcon ignore_loglevel loglevel=8
+earlycon=efifb console=tty0 loglevel=6
 allow_mismatched_32bit_el0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused
-iommu.passthrough=0 msm.modeset=0
-initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init
-fbcon=font=TER16x32
+iommu.passthrough=0 fbcon=font:TER16x32
+```
+
+`efifb-fallback` 菜单项额外加：
+
+```
+msm.modeset=0 initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init
 ```
 
 - `iommu.passthrough=0`：UEFI 交接后 USB 能枚举的前提。
-- `msm.modeset=0` + blacklist：避免启动中途显示掉电；显示暂由 efifb 提供。
+- msm 是默认显示路径（2026-12-06 验证，Orbital 侧边栏正常）；efifb 回退项用于
+  显示异常时排查。
 - 不要加 `initcall_debug` 到默认项；它只用于 `debug` 菜单项。
 
 ## 验证结果
@@ -83,7 +94,7 @@ fbcon=font=TER16x32
 - `/dev/sda33` ext4 rw；systemd `running`，无失败单元。
 - 67 个 Fedora 模块加载；Wi-Fi ath12k 固件加载。
 - `usb0` 192.168.42.1；SSH 可用；USB 名称 `nuwa linux`。
-- 启动约 50 秒到 SSH。
+- 冷启动约 30 秒到 SSH（boot_b 安装的 Mu，默认 fedora）。
 
 已知限制和后续工作见 [../docs/status.md](../docs/status.md)。
 

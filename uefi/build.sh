@@ -179,7 +179,7 @@ flash_firmware() {
 		echo "Set CONFIRM=1 to proceed. For a RAM-only test use './build.sh boot'."
 		exit 1
 	fi
-	if ! ssh "$user@$host" 'mkdir -p /root/nuwa-backup; f=/root/nuwa-backup/boot_b-$(date +%Y%m%d-%H%M%S).img; dd if=/dev/disk/by-partlabel/boot_b of=$f bs=1M 2>/dev/null; sync; test -s $f && echo "backup: $f"'; then
+	if ! ssh -o ConnectTimeout=5 "$user@$host" 'mkdir -p /root/nuwa-backup; f=/root/nuwa-backup/boot_b-$(date +%Y%m%d-%H%M%S).img; dd if=/dev/disk/by-partlabel/boot_b of=$f bs=1M 2>/dev/null; sync; test -s $f && echo "backup: $f"'; then
 		[ "${ALLOW_NO_BACKUP:-0}" = 1 ] || \
 			die "cannot back up boot_b (device not running Linux); set ALLOW_NO_BACKUP=1 only if a backup already exists"
 	fi

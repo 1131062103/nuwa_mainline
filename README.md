@@ -17,7 +17,7 @@ GPT (4 KiB sectors)
 | 分支 | 方案 | 启动链 | 产物 |
 | --- | --- | --- | --- |
 | `boot-dev` | ABL 直启 | ABL → `boot_b` 中的 Android boot.img（header v4）→ 内建主线 DTB → initramfs → `switch_root` | 约 17 MB 的 boot.img |
-| `uefi-dev` | UEFI 启动 | ABL →（计划默认）`boot_b` 中的 Mu UEFI；当前用 `fastboot boot` → UniXNU → ESP 上的 EFI-stub 内核 → `switch_root` | `Mu-*.img` + `NUWA-Linux-*.efi` + DTB + ESP |
+| `uefi-dev` | UEFI 启动 | ABL → `boot_b` 中的 Mu UEFI（默认）→ UniXNU → ESP 上的 EFI-stub 内核 → `switch_root` | `Mu-*.img` + `NUWA-Linux-*.efi` + DTB + ESP |
 
 `main` 只保存共享工程：内核补丁、initramfs 基础树、分区工具、构建入口和文档。具体方案位于对应分支：
 
@@ -42,6 +42,7 @@ git switch main         # 共享基线和索引
 ./build.sh esp              # 生成可写入/挂载的 ESP 镜像
 ./build.sh deploy           # 运行中的 Fedora 上通过 SSH 原子更新 ESP
 ./build.sh rootfs           # 安装/更新设备上的 rootfs helper 和 unit
+./build.sh flash            # 明确确认后把 Mu 写入 boot_b（ABL 默认启动）
 tools/verify-live.sh        # 部署后检查运行状态
 ```
 
@@ -50,7 +51,9 @@ tools/verify-live.sh        # 部署后检查运行状态
 ## 已验证状态
 
 - `boot-dev`：Android boot header v4；内建主线 DTB；UFS/rootfs、USB NCM、显示、Wi-Fi 已在 Fedora 45 环境验证。
-- `uefi-dev`：Mu UEFI → UniXNU → ESP 内核 → Fedora 45 全链路已验证；systemd、67 个模块、Wi-Fi、USB 网络和 SSH 正常。
+- `uefi-dev`：Mu UEFI → UniXNU → ESP 内核 → Fedora 45 全链路已验证；
+  2026-12-06 起 Mu 安装在 `boot_b`，UEFI 是默认启动路径；systemd、67 个模块、
+  Wi-Fi、USB 网络和 SSH 正常。
 - UEFI 显示默认走 msm DRM（2026-12-06 验证），`efifb-fallback` 保留旧参数；
   efifb 回退路径仍使用 top-down、2000px 文本区和 fbcon 释放（见 `docs/adr/0001`）。
 - 两个方案都保留 `fastboot --set-active=a` 回 Android 的路径。
