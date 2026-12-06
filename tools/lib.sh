@@ -57,6 +57,21 @@ kernel_source_repo() {
 	die "kernel repository not found (set NUWA_LINUX_SRC to a checkout containing $KERNEL_COMMIT)"
 }
 
+# Apply a patch to an extracted (non-git) tree.  The tree lives inside the
+# project's git worktree, so "cd $tree && git apply" resolves paths against
+# the repository root and silently skips them; run git apply from the
+# repository top with --directory instead.
+apply_kernel_patch() {
+	local tree=$1 patch=$2 top rel
+	top=$(git -C "$tree" rev-parse --show-toplevel 2>/dev/null || true)
+	if [ -n "$top" ] && [ "$top" != "$tree" ]; then
+		rel=$(realpath --relative-to="$top" "$tree")
+		( cd "$top" && git apply --whitespace=nowarn --directory="$rel" "$patch" )
+	else
+		( cd "$tree" && git apply --whitespace=nowarn "$patch" )
+	fi
+}
+
 # Materialise a clean, non-git source tree at $WORK_DIR/linux.
 # A stamp ties the tree to the commit and patch series.
 prepare_kernel_tree() {
@@ -94,13 +109,13 @@ prepare_kernel_tree() {
 			continue
 		fi
 		log "  $(basename "$p")"
-		(cd "$tree" && git apply --whitespace=nowarn "$p")
+		apply_kernel_patch "$tree" "$p"
 	done
 	if [ -d "$PROJECT_ROOT/$scheme/patches" ]; then
 		for p in "$PROJECT_ROOT/$scheme"/patches/*.patch; do
 			[ -f "$p" ] || continue
 			log "  $(basename "$p")"
-			(cd "$tree" && git apply --whitespace=nowarn "$p")
+			apply_kernel_patch "$tree" "$p"
 		done
 	fi
 

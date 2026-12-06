@@ -1,0 +1,21 @@
+#!/bin/sh
+# UEFI boot: orbital and the kernel console share the same efifb.  Once
+# orbital owns the screen, unbind fbcon so a printk can never scroll the UI
+# (fbcon scrolls the whole framebuffer, taking orbital's image with it).
+# Wait for orbital first; if it never starts, leave the console alone.
+# Only the UEFI/efifb path shares the console framebuffer with orbital.
+grep -q "EFI VGA" /sys/class/graphics/fb0/name 2>/dev/null || exit 0
+
+i=0
+while [ $i -lt 1500 ]; do
+	pgrep -x Orbital >/dev/null 2>&1 && break
+	sleep 0.2
+	i=$((i + 1))
+done
+sleep 1
+for v in /sys/class/vtconsole/vtcon*; do
+	[ -r "$v/name" ] || continue
+	grep -qi "frame buffer" "$v/name" || continue
+	echo 0 > "$v/bind" 2>/dev/null || true
+done
+exit 0
