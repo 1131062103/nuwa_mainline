@@ -1,0 +1,19 @@
+#!/bin/sh
+# Wait for the DWC3 gadget to be configured; if it is stuck in state=default
+# (full-speed SET_ADDRESS failure), one soft_connect cycle makes the host
+# retry and usually lands high-speed. Verified on nuwa 2026-12-06.
+i=0
+while [ $i -lt 10 ]; do
+	for u in /sys/class/udc/*; do
+		[ -e "$u/state" ] || continue
+		[ "$(cat "$u/state")" = configured ] && exit 0
+	done
+	sleep 1
+	i=$((i + 1))
+done
+for u in /sys/class/udc/*; do
+	[ -e "$u/soft_connect" ] || continue
+	echo disconnect > "$u/soft_connect" 2>/dev/null
+	sleep 1
+	echo connect > "$u/soft_connect" 2>/dev/null
+done

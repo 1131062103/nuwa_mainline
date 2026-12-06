@@ -1,0 +1,12 @@
+[Unit]
+Description=nuwa USB gadget soft_connect recovery
+After=systemd-udev-settle.service
+Before=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nuwa-usb-replug
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
