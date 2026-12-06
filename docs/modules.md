@@ -30,14 +30,22 @@ tools/build-modules.sh
 安装到设备：
 
 ```sh
-rsync -a out/modules-7.3.0-sm8550/ root@192.168.42.1:/
+# 完整暂存树有 962 个模块；设备当前只保留约 70 个精选模块。
+# 整树覆盖会启用大量未使用驱动，通常只安装需要的单个模块：
+scp out/modules-7.3.0-sm8550/lib/modules/7.3.0-sm8550/kernel/path/foo.ko.zst \
+	root@192.168.42.1:/lib/modules/7.3.0-sm8550/extra/
 ssh root@192.168.42.1 depmod -a 7.3.0-sm8550
+
+# 确实需要整树时（先备份）：
+# ssh root@192.168.42.1 'cp -a /lib/modules/7.3.0-sm8550 /root/modules-backup'
+# rsync -a out/modules-7.3.0-sm8550/ root@192.168.42.1:/
+# ssh root@192.168.42.1 depmod -a 7.3.0-sm8550
 ```
 
 ## 注意
 
 - `tools/build-modules.sh` 默认使用 `work/<scheme>-kernel`；用
-  `NUWA_MODULE_KDIR` 指定其他构建目录；
+  `NUWA_MODULE_KDIR` 指定其他构建目录；`JOBS=` 可覆盖并行度；
 - 不要把宿主机 `build`/`source` 链接带到设备；
 - 如果以后启用 `CONFIG_MODVERSIONS`，这套流程可以放宽，但需要同时处理
   符号 CRC 和模块签名。
