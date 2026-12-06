@@ -248,3 +248,15 @@ typec/ucsi/fsa4480 dmesg lines: 3（均为 boot 时 DT 依赖环 warning）
 首次构建是串行的，约 17 分钟；`tools/build-modules.sh` 已改为
 `make -j$(nproc)`（可用 `JOBS=` 覆盖）。安装到设备仍按 `docs/modules.md` 的
 rsync 流程，建议先备份设备上的 `/lib/modules/7.3.0-sm8550`。
+
+## 2026-12-06 22:55 源码导出与 CI lint
+
+- `./build.sh source-path` 返回 `work/linux`；`./build.sh source-archive`
+  生成 `out/nuwa-linux-7.3.0-sm8550-uefi-source.tar.zst`，
+  243,169,885 B，sha256 `517cac8f…`；
+- 包内 `nuwa-linux-7.3.0-sm8550-uefi/` 含完整已打补丁源码、最终 DTS 和
+  `SOURCE.txt`（提交 + 3 个补丁的 SHA256）；
+- 按 CI 的 lint 步骤在本地运行 `shellcheck -S error`（build.sh、tools/*.sh、
+  rootfs/*），通过；
+- LFS 预览：5 个 EFI + 8 个 IMG 共 326 MB，而当前仓库 pack 约 61 MB，
+  结论见 `docs/artifacts.md`：默认改用 Release 附件，不做 LFS 历史重写。
