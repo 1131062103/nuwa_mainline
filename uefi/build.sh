@@ -114,19 +114,44 @@ publish() {
 	log "published to $ART"
 }
 
+remote_mount_esp() {
+	local host=$1 user=$2
+	ssh "$user@$host" "mkdir -p /boot/EFI/Linux /boot/EFI/UniXNU
+		mountpoint -q /boot || mount $ESP_PART /boot 2>/dev/null || true
+		mountpoint -q /boot" || die "ESP is not mounted on $host"
+}
+
+put_atomic() {
+	local host=$1 user=$2 src=$3 dst=$4 sha
+	sha=$(sha256 "$src")
+	scp "$src" "$user@$host:$dst.new"
+	ssh "$user@$host" "sha256sum '$dst.new' | grep -q '$sha' && mv -f '$dst.new' '$dst'" || \
+		die "atomic install failed: $dst"
+}
+
 deploy() {
 	local host="${LINUX_HOST:-192.168.42.1}"
 	local user="${LINUX_USER:-root}"
 	[ -f "$STAGE/EFI/Linux/$EFI_NAME" ] || stage
-	need scp ssh
+	need scp ssh sha256sum
 	log "deploying to $user@$host:/boot (ESP)"
-	ssh "$user@$host" 'mkdir -p /boot/EFI/Linux /boot/EFI/UniXNU && [ ! -f /boot/EFI/UniXNU/unixnu.toml ] || cp /boot/EFI/UniXNU/unixnu.toml /boot/EFI/UniXNU/unixnu.toml.bak'
-	scp "$OUT/$EFI_NAME" "$user@$host:/boot/EFI/Linux/$EFI_NAME"
-	scp "$OUT/$DTB_NAME" "$user@$host:/boot/$DTB_NAME"
-	scp "$OUT/$DTB_NAME" "$user@$host:/boot/EFI/UniXNU/$DTB_NAME"
-	scp "$OUT/unixnu.toml" "$user@$host:/boot/EFI/UniXNU/unixnu.toml"
+	remote_mount_esp "$host" "$user"
+	ssh "$user@$host" 'cp -f /boot/EFI/UniXNU/unixnu.toml /boot/EFI/UniXNU/unixnu.toml.bak 2>/dev/null || true'
+	put_atomic "$host" "$user" "$OUT/$EFI_NAME" "/boot/EFI/Linux/$EFI_NAME"
+	put_atomic "$host" "$user" "$OUT/$DTB_NAME" "/boot/$DTB_NAME"
+	put_atomic "$host" "$user" "$OUT/$DTB_NAME" "/boot/EFI/UniXNU/$DTB_NAME"
+	put_atomic "$host" "$user" "$OUT/unixnu.toml" "/boot/EFI/UniXNU/unixnu.toml"
 	ssh "$user@$host" 'sync'
 	log "deployed; reboot into UEFI with './build.sh boot'"
+}
+
+deploy_rootfs() {
+	local host="${LINUX_HOST:-192.168.42.1}"
+	local user="${LINUX_USER:-root}"
+	need scp ssh tar
+	log "installing rootfs helpers on $user@$host"
+	tar -C "$PROJECT_ROOT" -cf - rootfs | \
+		ssh "$user@$host" 'rm -rf /tmp/nuwa-rootfs && mkdir -p /tmp/nuwa-rootfs && tar -C /tmp/nuwa-rootfs -xf - && sh /tmp/nuwa-rootfs/rootfs/install.sh'
 }
 
 boot_firmware() {
@@ -143,16 +168,24 @@ boot_firmware() {
 
 flash_firmware() {
 	local fw="$SCHEME_DIR/firmware/$FW_NAME"
+	local host="${LINUX_HOST:-192.168.42.1}"
+	local user="${LINUX_USER:-root}"
 	[ -f "$fw" ] || die "firmware not found: $fw"
 	need fastboot
 	if [ "${CONFIRM:-0}" != 1 ]; then
-		echo "About to write $fw to boot_b and set slot b."
+		echo "About to replace boot_b with $FW_NAME and set slot b."
+		echo "Mu UEFI becomes the ABL default; keep fastboot/known-good recovery."
 		echo "Set CONFIRM=1 to proceed. For a RAM-only test use './build.sh boot'."
 		exit 1
 	fi
+	if ! ssh "$user@$host" 'mkdir -p /root/nuwa-backup; f=/root/nuwa-backup/boot_b-$(date +%Y%m%d-%H%M%S).img; dd if=/dev/disk/by-partlabel/boot_b of=$f bs=1M 2>/dev/null; sync; test -s $f && echo "backup: $f"'; then
+		[ "${ALLOW_NO_BACKUP:-0}" = 1 ] || \
+			die "cannot back up boot_b (device not running Linux); set ALLOW_NO_BACKUP=1 only if a backup already exists"
+	fi
 	fastboot flash boot_b "$fw"
 	fastboot --set-active=b
-	fastboot reboot
+	fastboot getvar current-slot 2>&1 | tail -1
+	log "boot_b now holds Mu UEFI; reboot to enter UniXNU"
 }
 
 case "${1:-all}" in
@@ -177,10 +210,11 @@ case "${1:-all}" in
 	verify) verify "${2:-$ART}" ;;
 	release) publish ;;
 	deploy) deploy ;;
+	rootfs) deploy_rootfs ;;
 	boot) boot_firmware ;;
 	flash) flash_firmware ;;
 	menu) cat "$SCHEME_DIR/config/unixnu.toml" ;;
 	*)
-		die "unknown uefi command: $1 (all|kernel|image|esp|verify|release|deploy|boot|flash|menu)"
+		die "unknown uefi command: $1 (all|kernel|image|esp|verify|release|deploy|rootfs|boot|flash|menu)"
 		;;
 esac

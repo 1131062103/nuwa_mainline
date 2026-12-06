@@ -72,6 +72,24 @@ apply_kernel_patch() {
 	fi
 }
 
+# List patches in series order when a series file exists, otherwise use the
+# sorted glob so older checkouts keep working.
+patch_list() {
+	local dir=$1 p
+	if [ -f "$dir/series" ]; then
+		while IFS= read -r p; do
+			[ -n "$p" ] || continue
+			[ -f "$dir/$p" ] || die "series lists missing patch: $dir/$p"
+			printf '%s\n' "$dir/$p"
+		done < <(sed -e 's/#.*//' -e 's/[[:space:]]*$//' "$dir/series")
+	else
+		for p in "$dir"/*.patch; do
+			[ -e "$p" ] || continue
+			printf '%s\n' "$p"
+		done
+	fi
+}
+
 # Materialise a clean, non-git source tree at $WORK_DIR/linux.
 # A stamp ties the tree to the commit and patch series.
 prepare_kernel_tree() {
@@ -82,9 +100,14 @@ prepare_kernel_tree() {
 	stamp="$WORK_DIR/linux.stamp"
 	patch_hash=$(
 		{
-			cat "$PROJECT_ROOT"/kernel/patches/*.patch 2>/dev/null || true
+			while IFS= read -r p; do
+				if [ "$scheme" = boot ] && [ "$(basename "$p")" = "0002-nuwa-usb-gadget-name.patch" ]; then
+					continue
+				fi
+				cat "$p"
+			done < <(patch_list "$PROJECT_ROOT/kernel/patches")
 			if [ -d "$PROJECT_ROOT/$scheme/patches" ]; then
-				cat "$PROJECT_ROOT/$scheme"/patches/*.patch
+				while IFS= read -r p; do cat "$p"; done < <(patch_list "$PROJECT_ROOT/$scheme/patches")
 			fi
 		} | sha256sum | awk '{print $1}'
 	)
@@ -103,20 +126,19 @@ prepare_kernel_tree() {
 
 	log "applying kernel patch series"
 	local p
-	for p in "$PROJECT_ROOT"/kernel/patches/*.patch; do
-		[ -f "$p" ] || continue
-		if [ "$scheme" = boot ] && [ "$(basename "$p")" = "0002-uefi-efifb-switchroot.patch" ]; then
+	while IFS= read -r p; do
+		if [ "$scheme" = boot ] && [ "$(basename "$p")" = "0002-nuwa-usb-gadget-name.patch" ]; then
+			log "  $(basename "$p") (skipped for boot)"
 			continue
 		fi
 		log "  $(basename "$p")"
 		apply_kernel_patch "$tree" "$p"
-	done
+	done < <(patch_list "$PROJECT_ROOT/kernel/patches")
 	if [ -d "$PROJECT_ROOT/$scheme/patches" ]; then
-		for p in "$PROJECT_ROOT/$scheme"/patches/*.patch; do
-			[ -f "$p" ] || continue
+		while IFS= read -r p; do
 			log "  $(basename "$p")"
 			apply_kernel_patch "$tree" "$p"
-		done
+		done < <(patch_list "$PROJECT_ROOT/$scheme/patches")
 	fi
 
 	printf '%s\n' "$want" > "$stamp"

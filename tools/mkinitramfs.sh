@@ -34,12 +34,17 @@ done
 
 install -m 0755 "$INIT" "$OUT/init"
 install -m 0755 "$PROJECT_ROOT/kernel/initramfs/rescue" "$OUT/rescue"
+# The verified efi7 initramfs also shipped /diag-init; keep it so the
+# composed tree carries the same rescue tooling.
+if [ -f "$PROJECT_ROOT/kernel/initramfs/diag-init" ]; then
+	install -m 0755 "$PROJECT_ROOT/kernel/initramfs/diag-init" "$OUT/diag-init"
+fi
 
 # Make the embedded initramfs byte-stable: normalized timestamps and modes.
 find "$OUT" -exec touch -h -d @0 {} +
 find "$OUT" -type d -exec chmod 0755 {} +
 find "$OUT" -type f -exec chmod 0644 {} +
-chmod 0755 "$OUT/init" "$OUT/rescue" "$OUT/bin/busybox" \
+chmod 0755 "$OUT/init" "$OUT/rescue" "$OUT/diag-init" "$OUT/bin/busybox" \
 	"$OUT/bin/nuwa-diag" "$OUT/bin/dsi-regs" 2>/dev/null || true
 
 for d in dev proc run sys tmp; do

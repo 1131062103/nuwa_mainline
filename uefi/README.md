@@ -36,7 +36,7 @@ git switch uefi-dev
 ./build.sh verify
 ```
 
-- `all` 使用共享内核补丁 + 本分支的 `kernel/patches/0002-uefi-efifb-switchroot.patch`，关闭内建 DTB，产出 `out/uefi/NUWA-Linux-7.3.0-sm8550.efi`。
+- `all` 使用共享内核补丁 + 本分支的 `uefi/patches/0001-nuwa-console-topdown.patch`，关闭内建 DTB，产出 `out/uefi/NUWA-Linux-7.3.0-sm8550.efi`。
 - `esp` 生成 320 MiB 的 FAT32 4K 扇区测试镜像；真正的 ESP（`sda34`，1.001 GiB）不需要这个镜像，直接用 `deploy`。
 - 默认使用 `config/nuwa-ufs.dtb`（已验证）。`REBUILD_DTB=1 ./build.sh image` 才会用本次编译的 DTB；两者目前只差 ramoops 保留内存窗口。
 

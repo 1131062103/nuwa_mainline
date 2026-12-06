@@ -1,0 +1,11 @@
+# Mu UEFI firmware source manifest
+generated: 2026-12-06T14:11:24Z
+upstream_commit: f2e20add976a1736f12817a726fad26956dec8e5
+upstream_dirty_files: 9
+unixnu_pkg_sha256: 83f8566dc66590d77ddf371915c6d2c12ae435b87c9587e5cf321dfb29d8adef
+patch_0001: 4d010d8dbffdbf7c51a3714b28ef15bf94f843168e07ab3298f54f23a73c57e2
+patch_0002: 55231ff8163eba25f7baa29899cdb281e1aae9eb97bb1b6b60ab41fe45277473
+image: Mu-nuwa-handoff-clear-e752e52a.img e752e52a70d44e82ebb8f2db12e0387f8af14133ef7324215a8ba89fc171344c
+clang: clang version 22.1.8 (Fedora 22.1.8-4.fc44)
+python: Python 3.14.10
+edk2-pytool-extensions: 0.31.4
