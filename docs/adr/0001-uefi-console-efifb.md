@@ -1,6 +1,6 @@
 # ADR 0001：UEFI 路线继续使用 efifb 控制台
 
-- 状态：接受（2026-12-06）
+- 状态：接受（2026-12-06）；2026-12-06 晚 msm DRM 验证通过，默认已切到 msm，efifb 保留为回退。
 - 相关：`docs/adr/0002-console-visible-area.md`、`docs/adr/0003-fbcon-release.md`
 
 ## 背景
@@ -29,3 +29,9 @@ top-down、2000px 文本区和 fbcon 释放这几个补丁。
 - 控制台行为稳定，Orbital 不再被日志顶起；代价是控制台相关补丁必须随内核维护。
 - 这不是最终形态。P0 工作项是让 msm DRM 在 UEFI 下完整接管显示；届时可以移除
   这些控制台补丁和 `fbcon-release` 服务。评估入口是菜单里的 `msm-drm` 测试项。
+
+## 更新（2026-12-06 22:20）
+
+菜单 4 的 msm 测试（去掉 `msm.modeset=0` 和 `initcall_blacklist`）正常进入系统，
+Orbital 侧边栏不透明，和 boot_b 一致。因此 fedora 默认项改为 msm 参数，
+`efifb-fallback` 保留旧参数；控制台补丁继续服务 earlycon 和 efifb 回退路径。

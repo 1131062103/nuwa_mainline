@@ -25,3 +25,8 @@ loglevel=1 保证普通日志不会再上屏。
 - Orbital 不再被日志顶动，屏幕无 console 干扰；
 - 系统异常时只有 emergency 级别会显示，完整日志仍在 dmesg/journal；
 - 调试时使用菜单的 `debug` 项（保留 verbose 参数）。
+
+## 更新（2026-12-06 22:20）
+
+msm 成为默认后，脚本去掉了 `EFI VGA` 限制，在 Orbital 启动后对任何
+framebuffer console 生效；如果 Orbital 没出现（rescue/headless）则不动控制台。
