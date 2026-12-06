@@ -20,8 +20,28 @@ while [ $n -lt 200 ]; do
 done
 echo "waited ${n}s; $ROOT_PART present: $([ -b "$ROOT_PART" ] && echo yes || echo no)"
 
+# The DWC3 gadget can come up as full-speed and never get past SET_ADDRESS
+# even though the UDC exists.  One soft_connect cycle makes the host retry
+# high-speed negotiation; verified on the 2026-12-06 bring-up.
+usb_gadget_up() {
+	u=$($BB ls -d /sys/class/udc/* 2>/dev/null | $BB head -n 1)
+	[ -n "$u" ] || return 0
+	n=0
+	while [ $n -lt 10 ]; do
+		[ "$($BB cat "$u/state" 2>/dev/null)" = configured ] && return 0
+		$BB sleep 1
+		n=$((n + 1))
+	done
+	echo "USB gadget not configured; cycling soft_connect"
+	echo disconnect > "$u/soft_connect" 2>/dev/null || true
+	$BB sleep 1
+	echo connect > "$u/soft_connect" 2>/dev/null || true
+	$BB sleep 2
+}
+
 if $BB mount -t ext4 -o rw "$ROOT_PART" /newroot; then
 	echo "root mounted, switching to /sbin/init"
+	usb_gadget_up
 	for d in proc sys dev run tmp; do $BB mkdir -p "/newroot/$d"; done
 	$BB mount -t tmpfs -o mode=755 tmpfs /newroot/run
 	$BB mount --move /proc /newroot/proc

@@ -17,20 +17,21 @@ exec >/dev/tty0 2>&1
 echo "=== NUWA DRM DIAG ==="
 
 # --- USB: wait for UDC, with one soft_connect re-plug if it never shows ---
+# Wait for the host to configure the gadget, not merely for the UDC to exist.
+# A full-speed DWC3 link can sit in state=default forever; one soft_connect
+# cycle makes the host retry and usually lands high-speed (verified 2026-12-06).
+UDC=$($BB ls /sys/class/udc 2>/dev/null | $BB head -n 1)
 n=0
 while [ $n -lt 25 ]; do
-	[ -n "$($BB ls /sys/class/udc 2>/dev/null)" ] && break
+	[ -n "$UDC" ] && [ "$($BB cat /sys/class/udc/$UDC/state 2>/dev/null)" = configured ] && break
 	$BB sleep 1
 	n=$((n + 1))
 done
-if [ -z "$($BB ls /sys/class/udc 2>/dev/null)" ]; then
-	echo "no UDC after 25s, forcing soft_connect re-plug"
-	for u in /sys/class/udc/*; do
-		[ -e "$u/soft_connect" ] || continue
-		echo disconnect > "$u/soft_connect" 2>/dev/null
-		$BB sleep 1
-		echo connect    > "$u/soft_connect" 2>/dev/null
-	done
+if [ -n "$UDC" ] && [ "$($BB cat /sys/class/udc/$UDC/state 2>/dev/null)" != configured ]; then
+	echo "UDC $UDC not configured after 25s, forcing soft_connect re-plug"
+	echo disconnect > "/sys/class/udc/$UDC/soft_connect" 2>/dev/null
+	$BB sleep 1
+	echo connect    > "/sys/class/udc/$UDC/soft_connect" 2>/dev/null
 	$BB sleep 3
 fi
 $BB sleep 2
