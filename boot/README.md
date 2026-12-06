@@ -23,10 +23,10 @@ ABL → boot.img (header v4)
 
 | 镜像 | SHA256 |
 | --- | --- |
-| `nuwa-boot-7.3.0-sm8550.img` | `74784615cb02e5f67f74fd54fa6a2a8b08e14c8e8156fb68e0fc8f0bb06824cc` |
-| `nuwa-diag-7.3.0-sm8550.img` | `6c8fa195769d82ca6fc0b7944166a5f566b488815842d0209604ce146f39bb44` |
+| `nuwa-boot-7.3.0-sm8550.img` | `47e97bdadbb1722461c7068f3a3926d88f345b5f3e3bea108a6e288f4bd5f0be` |
+| `nuwa-diag-7.3.0-sm8550.img` | `5e0896ad43a32c6909e258095067eb179914a947f822c7482524c6b2c2baf2e0` |
 
-两者都是 16,986,112 字节，header v4，空 ramdisk，内建 DTB。rootfs 镜像的内建 initramfs 中 `/init` 是 `NUWA rootfs` 脚本；诊断镜像中 `/init` 是 `NUWA DRM DIAG` 脚本。
+两者都是 16,990,208 字节，header v4，空 ramdisk，内建 DTB。rootfs 镜像的内建 initramfs 中 `/init` 是 `NUWA rootfs` 脚本；诊断镜像中 `/init` 是 `NUWA DRM DIAG` 脚本。
 
 ## 构建
 
