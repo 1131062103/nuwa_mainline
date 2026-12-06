@@ -63,3 +63,37 @@ sudo systemctl enable nuwa-fbcon-release.service
 - 正常菜单项使用 `loglevel=6`，不要 `keep_bootcon` / `ignore_loglevel`；
 - 内核把 fbcon 文本区限制在面板可见的顶部 2000px（`90x62`），
   但 framebuffer 仍是 `1440x3200`，orbital 可以全屏。
+
+## A/B 启动成功标记
+
+Linux 启动不会像 Android 一样向 misc 的 BCB 写“启动成功”，ABL 会在每次
+slot b 启动时扣减 `slot-retry-count:b`，约 7 次后回退到 slot A。
+
+`qbootctl`（Fedora 45 有包）可以直接写 Qualcomm 的 slot 元数据。注意
+qbootctl 0.2.2 不会从 cmdline 自动识别 slot（内核 cmdline 没有
+`androidboot.slot_suffix`），必须显式传 `b`。
+
+安装：
+
+```sh
+sudo dnf install -y qbootctl
+sudo install -m 0755 nuwa-boot-success /usr/local/sbin/nuwa-boot-success
+sudo install -m 0644 nuwa-boot-success.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now nuwa-boot-success.service
+```
+
+验证：
+
+```sh
+qbootctl -n b          # SLOT _b: is marked successful
+```
+
+## 音频服务不阻塞启动
+
+`nuwa-audio.service` 原本是 `Type=oneshot` 且 `WantedBy=multi-user.target`，
+ADSP/声卡模块加载要 ~60 秒，`graphical.target` 会一直等它。
+
+改成 `Type=simple` 后 systemd 在 `ExecStart` 启动后立即放行 target，模块在后台
+继续加载；音频晚就绪不影响桌面。安装 `nuwa-audio.service` 覆盖原 unit 即可
+（`nuwa-audio-start` 脚本保持在 rootfs 原有的位置）。
