@@ -1,5 +1,5 @@
 diff --git a/drivers/phy/phy-snps-eusb2.c b/drivers/phy/phy-snps-eusb2.c
-index af4fa17ac6cb..749b4275d89f 100644
+index af4fa17ac6cbcbac0cbf1e89372d7dd21c931ba3..749b4275d89f4bf0b527f0826b0d1285dcf23837 100644
 --- a/drivers/phy/phy-snps-eusb2.c
 +++ b/drivers/phy/phy-snps-eusb2.c
 @@ -5,6 +5,7 @@
@@ -116,7 +116,7 @@ index af4fa17ac6cb..749b4275d89f 100644
  }
  
 diff --git a/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c b/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c
-index efeec4709a15..b34e0a168780 100644
+index efeec4709a15de995841797af1afa6711eda387d..b34e0a16878041b72685bcf6dd7a92b75c75f394 100644
 --- a/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c
 +++ b/drivers/phy/qualcomm/phy-qcom-eusb2-repeater.c
 @@ -3,6 +3,7 @@
@@ -277,7 +277,7 @@ index efeec4709a15..b34e0a168780 100644
  }
  
 diff --git a/drivers/power/sequencing/pwrseq-qcom-wcn.c b/drivers/power/sequencing/pwrseq-qcom-wcn.c
-index 34146d6372f3..300527c43b05 100644
+index 34146d6372f39faf309aba3661e31d4b4ed803a6..300527c43b05b6fd18dca466398e574a17d2ef23 100644
 --- a/drivers/power/sequencing/pwrseq-qcom-wcn.c
 +++ b/drivers/power/sequencing/pwrseq-qcom-wcn.c
 @@ -387,7 +387,6 @@ static const struct pwrseq_qcom_wcn_pdata pwrseq_wcn6855_of_data = {
@@ -289,7 +289,7 @@ index 34146d6372f3..300527c43b05 100644
  	"vdddig",
  	"vddrfa1p2",
 diff --git a/include/drm/drm_mipi_dsi.h b/include/drm/drm_mipi_dsi.h
-index 28edade4f66b..dd122f4f75e9 100644
+index 28edade4f66b704fb02bbbb87782ea690ab828ec..dd122f4f75e99bf7607481514ec5d78355e36657 100644
 --- a/include/drm/drm_mipi_dsi.h
 +++ b/include/drm/drm_mipi_dsi.h
 @@ -20,6 +20,8 @@ struct drm_dsc_picture_parameter_set;

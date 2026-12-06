@@ -1,5 +1,5 @@
 diff --git a/drivers/net/wireless/ath/ath11k/pci.c b/drivers/net/wireless/ath/ath11k/pci.c
-index a163168f3617..19962df9819f 100644
+index a163168f3617640ffb847593a71db769d7e00288..19962df9819fe007ab47da65af82d1cc978e72ec 100644
 --- a/drivers/net/wireless/ath/ath11k/pci.c
 +++ b/drivers/net/wireless/ath/ath11k/pci.c
 @@ -30,12 +30,15 @@
@@ -27,7 +27,7 @@ index a163168f3617..19962df9819f 100644
  		ret = ath11k_pcic_register_pci_ops(ab, &ath11k_pci_ops_qca6390);
  		if (ret) {
 diff --git a/drivers/net/wireless/ath/ath11k/qmi.c b/drivers/net/wireless/ath/ath11k/qmi.c
-index 7dc07339b957..9b3c8258a3ed 100644
+index 7dc07339b9579d402b09847376d03bf77e575c73..9b3c8258a3ed36deab85a4bf8c53b7847777ca52 100644
 --- a/drivers/net/wireless/ath/ath11k/qmi.c
 +++ b/drivers/net/wireless/ath/ath11k/qmi.c
 @@ -2596,13 +2596,17 @@ int ath11k_qmi_wlanfw_m3_info_send(struct ath11k_base *ab)

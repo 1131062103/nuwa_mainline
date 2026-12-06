@@ -1,5 +1,5 @@
 diff --git a/arch/arm64/Kconfig b/arch/arm64/Kconfig
-index cab741a695f5..42995e172cef 100644
+index cab741a695f5231de63b1f5b03cf5e9403cd9168..42995e172cef9e9eafc9193cfa9276599f2b0970 100644
 --- a/arch/arm64/Kconfig
 +++ b/arch/arm64/Kconfig
 @@ -2626,3 +2626,31 @@ source "drivers/acpi/Kconfig"
@@ -35,7 +35,7 @@ index cab741a695f5..42995e172cef 100644
 +	  boot the Xiaomi 13 Pro (nuwa) via Android ABL: ABL supplies a
 +	  vendor device tree that mainline drivers cannot use.
 diff --git a/arch/arm64/include/asm/setup.h b/arch/arm64/include/asm/setup.h
-index 3d96dde4d214..203c14d1c3b3 100644
+index 3d96dde4d214cbf27ec47a67ff09b8e3920e1ce3..203c14d1c3b33c1a1d3578f470f9a4dd492aea9d 100644
 --- a/arch/arm64/include/asm/setup.h
 +++ b/arch/arm64/include/asm/setup.h
 @@ -13,6 +13,11 @@
@@ -51,7 +51,7 @@ index 3d96dde4d214..203c14d1c3b3 100644
  {
  	extern bool rodata_enabled;
 diff --git a/arch/arm64/kernel/Makefile b/arch/arm64/kernel/Makefile
-index ea66339435bf..3774b2d58dd6 100644
+index ea66339435bf0b373eb5a0bf92106367280a83d6..3774b2d58dd64e08cb607d74d5e939ac86c3a153 100644
 --- a/arch/arm64/kernel/Makefile
 +++ b/arch/arm64/kernel/Makefile
 @@ -5,6 +5,11 @@
@@ -75,7 +75,7 @@ index ea66339435bf..3774b2d58dd6 100644
 +obj-$(CONFIG_NUWA_FORCE_BUILTIN_DTB) += nuwa_dtb.o
 diff --git a/arch/arm64/kernel/nuwa_dtb.S b/arch/arm64/kernel/nuwa_dtb.S
 new file mode 100644
-index 000000000000..be208fa17f3a
+index 0000000000000000000000000000000000000000..be208fa17f3acb8312516f1fda5db844ccabdf4f
 --- /dev/null
 +++ b/arch/arm64/kernel/nuwa_dtb.S
 @@ -0,0 +1,13 @@
@@ -93,7 +93,7 @@ index 000000000000..be208fa17f3a
 +nuwa_dtb_end:
 +	.balign 8
 diff --git a/arch/arm64/kernel/setup.c b/arch/arm64/kernel/setup.c
-index 29c6100f0c50..2bbf4dc88a5f 100644
+index 29c6100f0c50b283cb4beb32d56c4e45894872b2..2bbf4dc88a5f536ae60219d51f0c2e98a104e8cc 100644
 --- a/arch/arm64/kernel/setup.c
 +++ b/arch/arm64/kernel/setup.c
 @@ -31,6 +31,7 @@

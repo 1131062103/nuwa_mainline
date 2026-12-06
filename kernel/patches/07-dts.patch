@@ -1,5 +1,5 @@
 diff --git a/arch/arm64/boot/dts/qcom/Makefile b/arch/arm64/boot/dts/qcom/Makefile
-index d36cb31cf386..8878cae194ba 100644
+index d36cb31cf386d02e4074a30401e1ba2de8846893..8878cae194bae9c4f1e7fc6e55dca3d0292f2fc7 100644
 --- a/arch/arm64/boot/dts/qcom/Makefile
 +++ b/arch/arm64/boot/dts/qcom/Makefile
 @@ -396,6 +396,7 @@ dtb-$(CONFIG_ARCH_QCOM)	+= sm8550-samsung-q5q.dtb
@@ -12,7 +12,7 @@ index d36cb31cf386..8878cae194ba 100644
  sm8650-hdk-display-card-dtbs	:= sm8650-hdk.dtb sm8650-hdk-display-card.dtbo
 diff --git a/arch/arm64/boot/dts/qcom/sm8550-xiaomi-nuwa-ufs.dts b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-nuwa-ufs.dts
 new file mode 100644
-index 000000000000..cb1d28d45a1d
+index 0000000000000000000000000000000000000000..cb1d28d45a1d8ceba0110b8727323e2f455973e3
 --- /dev/null
 +++ b/arch/arm64/boot/dts/qcom/sm8550-xiaomi-nuwa-ufs.dts
 @@ -0,0 +1,1937 @@
