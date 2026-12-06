@@ -18,6 +18,7 @@ ART="$SCHEME_DIR/artifacts"
 KREL="$KERNEL_RELEASE"
 EFI_NAME="NUWA-Linux-$KREL.efi"
 DTB_NAME="nuwa-ufs.dtb"
+FW_NAME="Mu-nuwa-handoff-clear-e752e52a.img"
 ESP_IMG="nuwa-esp-320m.img"
 ESP_SIZE=320M
 
@@ -129,7 +130,7 @@ deploy() {
 }
 
 boot_firmware() {
-	local fw="$SCHEME_DIR/firmware/Mu-nuwa-screenlog-10c3dc92.img"
+	local fw="$SCHEME_DIR/firmware/$FW_NAME"
 	[ -f "$fw" ] || die "firmware not found: $fw"
 	need fastboot
 	if [ "${CONFIRM:-0}" != 1 ]; then
@@ -141,7 +142,7 @@ boot_firmware() {
 }
 
 flash_firmware() {
-	local fw="$SCHEME_DIR/firmware/Mu-nuwa-screenlog-10c3dc92.img"
+	local fw="$SCHEME_DIR/firmware/$FW_NAME"
 	[ -f "$fw" ] || die "firmware not found: $fw"
 	need fastboot
 	if [ "${CONFIRM:-0}" != 1 ]; then

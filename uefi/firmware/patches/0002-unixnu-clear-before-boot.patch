@@ -1,0 +1,79 @@
+diff --git a/Library/UniXNULib/Boot.c b/Library/UniXNULib/Boot.c
+index 7a736ed..bc91c48 100755
+--- a/Library/UniXNULib/Boot.c
++++ b/Library/UniXNULib/Boot.c
+@@ -210,7 +210,13 @@ UniXNUBootEntry (
+   }
+ 
+   UniXNULog ("boot: starting %s", Entry->Path);
+-  Print (L"UNIXNU: starting %s\n", Entry->Path);
++  //
++  // Wipe the menu and the bring-up Print output immediately before the
++  // hand-off, so the payload starts on a clean screen.  ClearScreen also
++  // moves the firmware text cursor to the top-left.
++  //
++  gST->ConOut->ClearScreen (gST->ConOut);
++  gST->ConOut->SetCursorPosition (gST->ConOut, 0, 0);
+   ExitData     = NULL;
+   ExitDataSize = 0;
+   Status       = gBS->StartImage (Image, &ExitDataSize, &ExitData);
+diff --git a/Library/UniXNULib/Internal.h b/Library/UniXNULib/Internal.h
+index 71aa4b8..40f7939 100755
+--- a/Library/UniXNULib/Internal.h
++++ b/Library/UniXNULib/Internal.h
+@@ -543,6 +543,15 @@ UniXNUUiDrawFrame (
+   IN UNIXNU_CONFIG  *Config
+   );
+ 
++/**
++  Clear the whole display. Called before handing the framebuffer to a payload
++  so the menu does not stay visible under the incoming kernel console.
++**/
++VOID
++UniXNUUiClear (
++  IN UNIXNU_UI  *Ui
++  );
++
+ VOID
+ UniXNUUiDrawEntry (
+   IN UNIXNU_UI      *Ui,
+diff --git a/Library/UniXNULib/Main.c b/Library/UniXNULib/Main.c
+index 48ce80b..a9a413f 100755
+--- a/Library/UniXNULib/Main.c
++++ b/Library/UniXNULib/Main.c
+@@ -274,6 +274,12 @@ UniXNURun (
+       }
+     }
+ 
++    //
++    // Wipe the menu before the hand-off: the firmware framebuffer would
++    // otherwise keep it on screen until the kernel console repaints.
++    //
++    UniXNUUiClear (&Ui);
++
+     Status = UniXNUBootEntry (ImageHandle, &Config, &BootCopy);
+     Print (L"UNIXNU: boot entry -> %r\n", Status);
+     if ((Entry->Type == UniXNUEntryAction) && (Entry->Action == UniXNUActionExit)) {
+diff --git a/Library/UniXNULib/Ui.c b/Library/UniXNULib/Ui.c
+index dec0412..d7cc62f 100755
+--- a/Library/UniXNULib/Ui.c
++++ b/Library/UniXNULib/Ui.c
+@@ -49,6 +49,18 @@ FillRect (
+   Ui->Gop->Blt (Ui->Gop, &Color, EfiBltVideoFill, 0, 0, X, Y, W, H, 0);
+ }
+ 
++VOID
++UniXNUUiClear (
++  IN UNIXNU_UI  *Ui
++  )
++{
++  if (Ui->Mode == UniXNUUiGraphics) {
++    FillRect (Ui, 0, 0, Ui->Width, Ui->Height, mBackground);
++  } else if (Ui->Mode == UniXNUUiText) {
++    gST->ConOut->ClearScreen (gST->ConOut);
++  }
++}
++
+ //
+ // Draw Text with its top-left at (X, Y) on a Background box. Returns the
+ // width in pixels. Characters outside printable ASCII render as '?'.

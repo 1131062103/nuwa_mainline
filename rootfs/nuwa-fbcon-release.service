@@ -1,0 +1,11 @@
+[Unit]
+Description=Release the EFI framebuffer console after orbital starts
+Wants=orbital.service
+After=orbital.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/sbin/nuwa-fbcon-release
+
+[Install]
+WantedBy=multi-user.target

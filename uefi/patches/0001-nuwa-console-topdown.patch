@@ -1,0 +1,147 @@
+diff --git a/drivers/firmware/efi/earlycon.c b/drivers/firmware/efi/earlycon.c
+index 3d060d5..5b15448 100644
+--- a/drivers/firmware/efi/earlycon.c
++++ b/drivers/firmware/efi/earlycon.c
+@@ -19,6 +19,7 @@ static const struct font_desc *font;
+ static u16 cur_line_y, max_line_y;
+ static u32 efi_x_array[1024];
+ static u32 efi_x, efi_y;
++static u16 efi_max_y;
+ static u64 fb_base;
+ static bool fb_wb;
+ static void *efi_fb;
+@@ -101,7 +102,7 @@ static void efi_earlycon_scroll_up(const struct screen_info *si)
+ 	maxlen *= 4;
+ 
+ 	len = si->lfb_linelength;
+-	height = si->lfb_height;
++	height = efi_max_y;
+ 
+ 	for (i = 0; i < height - font->height; i++) {
+ 		dst = efi_earlycon_map(i*len, len);
+@@ -201,7 +202,7 @@ efi_earlycon_write(struct console *con, const char *str, unsigned int num)
+ 			efi_y += font->height;
+ 		}
+ 
+-		if (efi_y + font->height > si->lfb_height) {
++		if (efi_y + font->height > efi_max_y) {
+ 			u32 i;
+ 
+ 			efi_x_array[cur_line_y] = cur_efi_x;
+@@ -229,7 +230,6 @@ static int __init efi_earlycon_setup(struct earlycon_device *device,
+ {
+ 	const struct screen_info *si = &sysfb_primary_display.screen;
+ 	u16 xres, yres;
+-	u32 i;
+ 
+ 	fb_wb = opt && !strcmp(opt, "ram");
+ 
+@@ -244,6 +244,12 @@ static int __init efi_earlycon_setup(struct earlycon_device *device,
+ 
+ 	xres = si->lfb_width;
+ 	yres = si->lfb_height;
++	/*
++	 * nuwa: the panel only displays the top 2000 rows.  Keep the boot
++	 * console there so the log does not scroll into the dead area.
++	 */
++	if (yres > 2000)
++		yres = 2000;
+ 
+ 	/*
+ 	 * efi_earlycon_write_char() implicitly assumes a framebuffer with
+@@ -258,15 +264,13 @@ static int __init efi_earlycon_setup(struct earlycon_device *device,
+ 
+ 	/* Fill the cache with maximum possible value of x coordinate */
+ 	memset32(efi_x_array, rounddown(xres, font->width), ARRAY_SIZE(efi_x_array));
+-	efi_y = rounddown(yres, font->height);
++	efi_max_y = rounddown(yres, font->height);
+ 
+ 	/* Make sure we have cache for the x coordinate for the full screen */
+-	max_line_y = efi_y / font->height + 1;
++	max_line_y = efi_max_y / font->height;
+ 	cur_line_y = 0;
+-
+-	efi_y -= font->height;
+-	for (i = 0; i < (yres - efi_y) / font->height; i++)
+-		efi_earlycon_scroll_up(si);
++	/* nuwa: fill downward from the top like a normal console. */
++	efi_y = 0;
+ 
+ 	device->con->write = efi_earlycon_write;
+ 	earlycon_console = device->con;
+diff --git a/drivers/video/fbdev/core/fbcon.c b/drivers/video/fbdev/core/fbcon.c
+index 0171587..90c2ced 100644
+--- a/drivers/video/fbdev/core/fbcon.c
++++ b/drivers/video/fbdev/core/fbcon.c
+@@ -1018,6 +1018,17 @@ static void display_to_var(struct fb_var_screeninfo *var,
+ 	var->rotate = disp->rotate;
+ }
+ 
++/*
++ * nuwa: the panel only displays the top 2000 rows.  Keep the text console
++ * there while the framebuffer itself stays full height for userspace.
++ */
++static unsigned int fbcon_clamp_rows(unsigned int rows, unsigned int font_height)
++{
++	if (font_height && rows > 2000 / font_height)
++		return 2000 / font_height;
++	return rows;
++}
++
+ static const char *fbcon_startup(void)
+ {
+ 	static const char display_desc[] = "frame buffer device";
+@@ -1080,7 +1091,7 @@ static const char *fbcon_startup(void)
+ 	rows = FBCON_SWAP(par->rotate, info->var.yres, info->var.xres);
+ 	cols /= vc->vc_font.width;
+ 	rows /= vc->vc_font.height;
+-	vc_resize(vc, cols, rows);
++	vc_resize(vc, cols, fbcon_clamp_rows(rows, vc->vc_font.height));
+ 
+ 	pr_debug("mode:   %s\n", info->fix.id);
+ 	pr_debug("visual: %d\n", info->fix.visual);
+@@ -1228,7 +1239,7 @@ static void fbcon_init(struct vc_data *vc, bool init)
+ 		vc->vc_cols = new_cols;
+ 		vc->vc_rows = new_rows;
+ 	} else
+-		vc_resize(vc, new_cols, new_rows);
++		vc_resize(vc, new_cols, fbcon_clamp_rows(new_rows, vc->vc_font.height));
+ 
+ 	if (logo)
+ 		fbcon_prepare_logo(vc, info, cols, rows, new_cols, new_rows);
+@@ -1497,7 +1508,7 @@ static void fbcon_set_disp(struct fb_info *info, struct fb_var_screeninfo *var,
+ 	rows = FBCON_SWAP(par->rotate, info->var.yres, info->var.xres);
+ 	cols /= vc->vc_font.width;
+ 	rows /= vc->vc_font.height;
+-	ret = vc_resize(vc, cols, rows);
++	ret = vc_resize(vc, cols, fbcon_clamp_rows(rows, vc->vc_font.height));
+ 
+ 	if (con_is_visible(vc) && !ret)
+ 		update_screen(vc);
+@@ -2439,7 +2450,7 @@ static int fbcon_do_set_font(struct vc_data *vc, int w, int h, int charcount,
+ 		rows = FBCON_SWAP(par->rotate, info->var.yres, info->var.xres);
+ 		cols /= w;
+ 		rows /= h;
+-		ret = vc_resize(vc, cols, rows);
++		ret = vc_resize(vc, cols, fbcon_clamp_rows(rows, vc->vc_font.height));
+ 		if (ret)
+ 			goto err_out;
+ 	} else if (con_is_visible(vc)
+@@ -2679,7 +2690,7 @@ static void fbcon_modechanged(struct fb_info *info)
+ 		rows = FBCON_SWAP(par->rotate, info->var.yres, info->var.xres);
+ 		cols /= vc->vc_font.width;
+ 		rows /= vc->vc_font.height;
+-		vc_resize(vc, cols, rows);
++		vc_resize(vc, cols, fbcon_clamp_rows(rows, vc->vc_font.height));
+ 		updatescrollmode(p, info, vc);
+ 		scrollback_max = 0;
+ 		scrollback_current = 0;
+@@ -2725,7 +2736,7 @@ static void fbcon_set_all_vcs(struct fb_info *info)
+ 		rows = FBCON_SWAP(par->rotate, info->var.yres, info->var.xres);
+ 		cols /= vc->vc_font.width;
+ 		rows /= vc->vc_font.height;
+-		vc_resize(vc, cols, rows);
++		vc_resize(vc, cols, fbcon_clamp_rows(rows, vc->vc_font.height));
+ 	}
+ 
+ 	if (fg != -1)

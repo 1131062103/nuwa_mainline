@@ -85,7 +85,7 @@ cat /proc/cmdline
 已发布固件是 2.1 MB 的 RAM 镜像，正常用法是：
 
 ```sh
-fastboot boot uefi/firmware/Mu-nuwa-screenlog-*.img
+fastboot boot uefi/firmware/Mu-nuwa-*.img
 ```
 
 不写 `boot_b`，所以 UEFI 本身出问题不会影响 ABL 直启方案。若已经 `flash boot_b` 写入了 Mu 固件，恢复 ABL 方案就是重新把 Linux boot.img 写入 `boot_b`。
