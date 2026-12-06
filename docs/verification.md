@@ -141,7 +141,8 @@ CONFIRM=1 ./build.sh boot
 | cmdline | `earlycon=efifb console=tty0 loglevel=6 ...`，无 `keep_bootcon` |
 | 用户观察 | 菜单清屏后日志从顶部向下增长；orbital 不再被顶起；启动明显变快 |
 
-回退：菜单 `known-good efi7`（`a4d44428…`）；ESP 另存有 `prev`/`test-noclamp` 内核。
+回退：菜单 `known-good efi7`（`a4d44428…`）；ESP 只保留主内核与 known-good，
+两个中间测试镜像（`prev`、`test-noclamp`）已删除。
 
 ## 2026-12-06 21:50 userspace 启动与 A/B 重试计数
 
@@ -161,4 +162,13 @@ $ systemctl show -p Type nuwa-audio.service
 Type=simple
 ```
 
-下次重启后可用 `systemd-analyze critical-chain` 确认 audio 已不在启动关键链上。
+实测（2026-12-06 22:05，重启后）：
+
+```text
+Startup finished in 511ms (kernel) + 20.903s (userspace) = 21.415s
+graphical.target reached after 6.674s in userspace
+critical-chain: multi-user -> nuwa-usb-replug 5.065s；无 nuwa-audio
+```
+
+对比修复前的 `9.280s (kernel) + 1min 4.590s (userspace) = 1min 13.870s`。
+kernel 时间大幅下降也来自 fbcon 不再把整屏滚动刷到 framebuffer。

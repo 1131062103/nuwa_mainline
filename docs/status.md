@@ -21,7 +21,8 @@
 - 完整链路已验证：ABL → Mu UEFI → UniXNU → ESP 内核 → Fedora 45。
 - 项目构建产物 `170d1506…` 已上机验证（2026-12-06 20:40），启动约 60 s 到 SSH；
   控制台显示修复后的 `c24de4c4…` 于 2026-12-06 21:40 复验：菜单清屏、日志从顶部向下、
-  orbital 不再被 fbcon 顶起。
+  orbital 不再被 fbcon 顶起。22:05 复测 systemd 启动 21.4s（graphical 6.7s），
+  SSH 约 25s 可用。
 - systemd `running`，无失败单元；67 个 Fedora 模块加载；Wi-Fi ath12k 固件加载。
 - USB NCM `usb0` = 192.168.42.1，SSH 可用；USB 设备名为 `nuwa linux`。
 - 必需参数：`iommu.passthrough=0`、`msm.modeset=0`、
