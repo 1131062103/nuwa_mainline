@@ -42,6 +42,11 @@ sudo chroot /mnt /bin/bash
 
 UEFI 参数中 `iommu.passthrough=0` 是 USB 能枚举的前提。ABL 直启使用 `iommu.passthrough=1`，两者不要混用。
 
+充电-only 启动时没有 USB 主机，`usb0` 永远不会 online。
+`rootfs/systemd-networkd-wait-online.service.d/any.conf` 把等待条件改成
+`--any`（WiFi 或 USB 任一在线即可），避免 `network-online.target` 一直
+挂到超时、`systemctl is-system-running` 停在 `starting`。插回 USB 时行为不变。
+
 ## 模块
 
 Fedora 的 `ath12k`、显示、音频等模块必须和运行内核的 vermagic 一致。重编内核后：
