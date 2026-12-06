@@ -1,0 +1,5 @@
+#!/bin/sh
+# The UEFI/Linux boot path does not run Android's boot-success marker, so
+# ABL drains slot-retry-count:b on every boot and eventually falls back to
+# slot A.  Mark slot b successful once userspace is up.
+exec qbootctl -m b

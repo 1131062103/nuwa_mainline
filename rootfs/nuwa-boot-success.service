@@ -1,0 +1,10 @@
+[Unit]
+Description=Mark the Linux slot as successfully booted
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nuwa-boot-success
+
+[Install]
+WantedBy=multi-user.target
