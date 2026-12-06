@@ -16,6 +16,14 @@ dtb = "nuwa-ufs.dtb"
 args = "earlycon=efifb console=tty0 loglevel=6 allow_mismatched_32bit_el0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused iommu.passthrough=0 fbcon=font:TER16x32"
 
 [[entry]]
+id = "previous"
+title = "Previous kernel (last deploy)"
+type = "linux"
+path = "/EFI/Linux/NUWA-Linux-previous.efi"
+dtb = "nuwa-ufs.dtb"
+args = "earlycon=efifb console=tty0 loglevel=6 allow_mismatched_32bit_el0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused iommu.passthrough=0 fbcon=font:TER16x32"
+
+[[entry]]
 id = "efifb-fallback"
 title = "Fedora 45 (efifb fallback)"
 type = "linux"

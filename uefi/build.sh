@@ -16,6 +16,7 @@ STAGE="$WORK_DIR/uefi-esp"
 ART="$SCHEME_DIR/artifacts"
 KREL="$KERNEL_RELEASE"
 EFI_NAME="NUWA-Linux-$KREL.efi"
+PREV_NAME="NUWA-Linux-previous.efi"
 DTB_NAME="nuwa-ufs.dtb"
 FW_NAME="Mu-nuwa-handoff-clear-e752e52a.img"
 ESP_IMG="nuwa-esp-320m.img"
@@ -76,6 +77,8 @@ build_esp() {
 	rm -f "$OUT/$ESP_IMG"
 	truncate -s "$ESP_SIZE" "$OUT/$ESP_IMG"
 	mkfs.vfat -F 32 -S 4096 -n ESP "$OUT/$ESP_IMG" >/dev/null
+	# A fresh ESP has no previous kernel; keep the image self-consistent.
+	cp -f "$STAGE/EFI/Linux/$EFI_NAME" "$STAGE/EFI/Linux/$PREV_NAME"
 	mcopy -s -i "$OUT/$ESP_IMG" "$STAGE/EFI" ::/
 	mcopy -s -i "$OUT/$ESP_IMG" "$STAGE/$DTB_NAME" ::/
 	fsck.fat -n "$OUT/$ESP_IMG"
@@ -104,6 +107,17 @@ assert b[:4] == b'\xd0\x0d\xfe\xed', f"{p}: bad DTB magic {b!r}"
 print(f"OK: DTB {p} ({len(open(p,'rb').read())} bytes)")
 PY
 	[ -f "$dir/SHA256SUMS" ] && ( cd "$dir" && sha256sum -c SHA256SUMS )
+	python3 - "$dir/unixnu.toml" <<'PY'
+import sys
+import tomllib
+
+with open(sys.argv[1], "rb") as f:
+    cfg = tomllib.load(f)
+ids = [e["id"] for e in cfg.get("entry", [])]
+assert ids, "menu has no entries"
+assert len(ids) == len(set(ids)), f"duplicate menu ids: {ids}"
+print(f"OK: menu {sys.argv[1]} ({len(ids)} entries: {', '.join(ids)})")
+PY
 }
 
 publish() {
@@ -138,12 +152,24 @@ deploy() {
 	log "deploying to $user@$host:/boot (ESP)"
 	remote_mount_esp "$host" "$user"
 	ssh "$user@$host" 'cp -f /boot/EFI/UniXNU/unixnu.toml /boot/EFI/UniXNU/unixnu.toml.bak 2>/dev/null || true'
-	put_atomic "$host" "$user" "$OUT/$EFI_NAME" "/boot/EFI/Linux/$EFI_NAME"
+	# Keep the kernel currently on the ESP as "previous" before replacing it.
+	ssh "$user@$host" "if [ -f '/boot/EFI/Linux/$EFI_NAME' ]; then
+		cp -f '/boot/EFI/Linux/$EFI_NAME' '/boot/EFI/Linux/$PREV_NAME.new' &&
+		cmp -s '/boot/EFI/Linux/$EFI_NAME' '/boot/EFI/Linux/$PREV_NAME.new' &&
+		mv -f '/boot/EFI/Linux/$PREV_NAME.new' '/boot/EFI/Linux/$PREV_NAME'
+	fi" || die "failed to keep previous kernel"
 	put_atomic "$host" "$user" "$OUT/$DTB_NAME" "/boot/$DTB_NAME"
 	put_atomic "$host" "$user" "$OUT/$DTB_NAME" "/boot/EFI/UniXNU/$DTB_NAME"
 	put_atomic "$host" "$user" "$OUT/unixnu.toml" "/boot/EFI/UniXNU/unixnu.toml"
-	ssh "$user@$host" 'sync'
-	log "deployed; reboot into UEFI with './build.sh boot'"
+	# Kernel last: until this succeeds, the menu still points at the old one.
+	put_atomic "$host" "$user" "$OUT/$EFI_NAME" "/boot/EFI/Linux/$EFI_NAME"
+	# A fresh ESP has no previous kernel; make the entry valid.
+	ssh "$user@$host" "if [ ! -f '/boot/EFI/Linux/$PREV_NAME' ]; then
+		cp -f '/boot/EFI/Linux/$EFI_NAME' '/boot/EFI/Linux/$PREV_NAME'
+	fi" || die "failed to seed previous kernel"
+	ssh "$user@$host" "sync; ls -l '/boot/EFI/Linux/$EFI_NAME' '/boot/EFI/Linux/$PREV_NAME';
+		sha256sum '/boot/EFI/Linux/$EFI_NAME' '/boot/EFI/Linux/$PREV_NAME'"
+	log "deployed; use 'previous' in UniXNU to roll back"
 }
 
 deploy_rootfs() {

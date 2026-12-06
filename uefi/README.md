@@ -17,7 +17,7 @@ ABL
 | 路径 | 说明 |
 | --- | --- |
 | `config/uefi.config` | 已验证的完整 kconfig（EFI stub、efifb、UFS、g_ether） |
-| `config/unixnu.toml` | 默认 Fedora（msm）、efifb 回退、known-good、debug |
+| `config/unixnu.toml` | 默认 Fedora（msm）、previous（上次部署）、efifb 回退、known-good、debug |
 | `config/nuwa-ufs.dtb` | 已验证的 DTB（sha256 `7f34bd39…`） |
 | `firmware/Mu-nuwa-handoff-clear-e752e52a.img` | 当前 Mu UEFI 固件（交接前清屏） |
 | `firmware/Mu-nuwa-screenlog-10c3dc92.img` | 原始固件（回退用） |
@@ -56,7 +56,12 @@ CONFIRM=1 ./build.sh boot
 LINUX_HOST=192.168.42.1 LINUX_USER=root ./build.sh deploy
 ```
 
-流程：备份 `unixnu.toml` → 复制内核/DTB/菜单到 `/boot` → `sync`。不动分区、槽位和 Android。
+流程：备份 `unixnu.toml` → 把 ESP 上当前内核复制为
+`NUWA-Linux-previous.efi` → 更新 DTB/菜单 → 最后原子替换当前内核 → `sync`。
+不动分区、槽位和 Android。
+
+回退：UniXNU 菜单选 `previous`（上一次 deploy 的内核）；再不行选
+`known-good efi7`；菜单本身坏了则 fastboot boot Mu 固件后重试。
 
 安装为 ABL 默认启动（写入 `boot_b`，2026-12-06 起）：
 
