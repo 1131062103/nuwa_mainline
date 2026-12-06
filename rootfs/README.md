@@ -1,5 +1,17 @@
 # rootfs 小补丁
 
+## 一键安装
+
+在设备上以 root 运行：
+
+```sh
+sh install.sh          # 安装并 enable 所有 helper/unit
+sh install.sh --start  # 另外启动 boot-success / rtc / fbcon（安全项）
+```
+
+`install.sh` 不会启动 `nuwa-usb-replug`（它会 cycle UDC，可能切断 SSH）。
+下面的章节是各服务的原理和手工安装命令，保留作参考。
+
 ## USB gadget 重连服务
 
 现象：某些启动/线材组合下，DWC3 gadget 只协商到 full-speed，UDC 状态停在 `default`，主机报：

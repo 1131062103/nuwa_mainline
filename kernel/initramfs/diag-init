@@ -1,0 +1,101 @@
+#!/bin/busybox sh
+# nuwa diag init — DRM bring-up image.
+# Goals: display + USB net + shell, plus self-service log retrieval (HTTP),
+# register/i2c access (devmem/i2cget) for the DSI-RX investigation.
+BB=/bin/busybox
+export PATH=/bin:/sbin:/usr/bin:/usr/sbin
+
+$BB mount -t proc proc /proc 2>/dev/null
+$BB mount -t sysfs sysfs /sys 2>/dev/null
+$BB mount -t devtmpfs devtmpfs /dev 2>/dev/null
+$BB mkdir -p /sys/kernel/debug /dev/pts /tmp /www /www/cgi-bin
+$BB mount -t debugfs none /sys/kernel/debug 2>/dev/null
+$BB mount -t devpts devpts /dev/pts 2>/dev/null
+echo 1 > /proc/sys/kernel/printk 2>/dev/null
+exec >/dev/tty0 2>&1
+
+echo "=== NUWA DRM DIAG ==="
+
+# --- USB: wait for UDC, with one soft_connect re-plug if it never shows ---
+n=0
+while [ $n -lt 25 ]; do
+	[ -n "$($BB ls /sys/class/udc 2>/dev/null)" ] && break
+	$BB sleep 1
+	n=$((n + 1))
+done
+if [ -z "$($BB ls /sys/class/udc 2>/dev/null)" ]; then
+	echo "no UDC after 25s, forcing soft_connect re-plug"
+	for u in /sys/class/udc/*; do
+		[ -e "$u/soft_connect" ] || continue
+		echo disconnect > "$u/soft_connect" 2>/dev/null
+		$BB sleep 1
+		echo connect    > "$u/soft_connect" 2>/dev/null
+	done
+	$BB sleep 3
+fi
+$BB sleep 2
+echo "udc=[$($BB ls /sys/class/udc)] net=[$($BB ls /sys/class/net | $BB tr '\n' ' ')]"
+
+NET=""
+for i in usb0 usb1 eth0; do
+	[ -e /sys/class/net/$i ] && NET=$i && break
+done
+echo "net=$NET"
+
+if [ -n "$NET" ]; then
+	$BB ifconfig $NET 192.168.42.1 netmask 255.255.255.0 up
+	echo "ifconfig rc=$?"
+fi
+
+# --- Shells: telnet on 23, raw nc shells on 5555/5556 ---
+$BB telnetd -p 23 -l /bin/sh && echo "telnetd up" || echo "telnetd failed"
+( while true; do $BB nc -l -p 5555 -e /bin/sh; $BB sleep 0.2; done ) &
+( while true; do $BB nc -l -p 5556 -e /bin/sh; $BB sleep 0.2; done ) &
+echo "nc shells started"
+
+# --- HTTP log server: browse http://192.168.42.1/ from the host ---
+$BB cat > /www/index.html <<'EOF'
+<html><body><h3>nuwa diag</h3>
+<ul>
+<li><a href="/dmesg.log">dmesg.log</a> (refreshed every 10s)</li>
+<li><a href="/diag.txt">diag.txt</a> (full diagnostic dump)</li>
+<li><a href="/cgi-bin/diag">run diag now</a></li>
+<li><a href="/cgi-bin/dmesg">dmesg (live)</a></li>
+</ul>
+<p>Shell: telnet 192.168.42.1 (or nc 192.168.42.1 5555)</p>
+</body></html>
+EOF
+$BB cat > /www/cgi-bin/dmesg <<'EOF'
+#!/bin/busybox sh
+echo "Content-Type: text/plain"
+echo
+/bin/busybox dmesg
+EOF
+$BB cat > /www/cgi-bin/diag <<'EOF'
+#!/bin/busybox sh
+echo "Content-Type: text/plain"
+echo
+/bin/nuwa-diag 2>&1
+EOF
+$BB chmod 755 /www/cgi-bin/dmesg /www/cgi-bin/diag
+( while true; do $BB httpd -p 80 -h /www -f; $BB sleep 2; done ) &
+echo "httpd on :80"
+
+# --- keep dmesg.log fresh (served from /www directly) ---
+( while true; do $BB dmesg > /www/dmesg.log 2>/dev/null; $BB sleep 10; done ) &
+
+# --- initial diag dump ---
+$BB sleep 3
+/bin/nuwa-diag > /www/diag.txt 2>&1
+$BB cat /www/diag.txt
+
+echo "=== READY ip=192.168.42.1  http://192.168.42.1/  telnet:23  nc:5555 ==="
+
+# Safety net: warm-reset back to Android after 30 minutes.  Silence with
+#   touch /tmp/no-reset   from a shell.
+( $BB sleep 1800; [ -e /tmp/no-reset ] || echo 1 > /proc/nuwa_reset 2>/dev/null ) &
+
+# PID 1 must never exit.
+while true; do
+	$BB sleep 60
+done
