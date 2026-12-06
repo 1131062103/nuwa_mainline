@@ -88,4 +88,4 @@ tools/verify-live.sh        # 部署后检查运行状态
 
 ## 来源与归属
 
-内核基线是 [`alfaonyt/nuwa-mainline`](https://github.com/alfaonyt/nuwa-mainline) 的 7.3 分支，固定提交写在 [config/device.env](config/device.env)。UEFI 固件来自 `uefi-nuwa`，启动菜单来自 `UniXNU-nuwa`。本地补丁、initramfs 和脚本在各自分支中维护；不要把上游源码整树复制进仓库。
+内核基线是 [`alfaonyt/nuwa-mainline`](https://github.com/alfaonyt/nuwa-mainline) 的 7.3 分支，固定提交写在 [config/device.env](config/device.env)。UEFI 固件来自 `uefi-nuwa`，启动菜单来自 `UniXNU-nuwa`。本地补丁、initramfs 和脚本在各自分支中维护；不要把上游源码整树复制进仓库，原因和源码导出方法见 [docs/source.md](docs/source.md)。

@@ -12,6 +12,8 @@ Usage: ./build.sh <command> [args]
 Shared:
   doctor              check host tools, source pin and artifacts
   sources             export the pinned kernel and apply patches
+  source-path         print the materialised source tree path
+  source-archive      export the patched source as a tarball
   clean               remove work/ and out/
   gpt <dump>          validate a raw GPT dump against tools/partition/layout.json
 
@@ -43,6 +45,21 @@ case "$cmd" in
 			die "sources needs a scheme branch (boot-dev or uefi-dev)"
 		fi
 		exec "$ROOT/tools/prepare-kernel.sh" "$s" "$@"
+		;;
+	source-path)
+		s=$(scheme_name)
+		if [ "$s" = shared ]; then
+			die "source-path needs a scheme branch (boot-dev or uefi-dev)"
+		fi
+		"$ROOT/tools/prepare-kernel.sh" "$s" >/dev/null
+		printf '%s\n' "$WORK_DIR/linux"
+		;;
+	source-archive)
+		s=$(scheme_name)
+		if [ "$s" = shared ]; then
+			die "source-archive needs a scheme branch (boot-dev or uefi-dev)"
+		fi
+		exec "$ROOT/tools/export-source.sh" "$@"
 		;;
 	clean)
 		rm -rf "$WORK_DIR" "$OUT_DIR"
