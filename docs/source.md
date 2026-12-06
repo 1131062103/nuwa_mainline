@@ -41,8 +41,13 @@ git -C nuwa-mainline checkout e61d48846ef61abb72dcaec421a24d07f499b7ed
 # out/nuwa-linux-7.3.0-sm8550-uefi-source.tar.zst
 ```
 
-包里是已打补丁的完整源码，根目录有 `SOURCE.txt`，记录仓库、提交、方案和
-每个补丁的 SHA256。发布 EFI/镜像时把这个包作为对应源码即可。
+包里是已打补丁的完整源码，`nuwa-linux-<release>-<scheme>/SOURCE.txt` 记录
+仓库、提交、方案和每个补丁的 SHA256。发布 EFI/镜像时把这个包作为对应源码即可。
+
+2026-12-06 实测（uefi-dev）：243,169,885 B，sha256
+`517cac8f04018a033ab0b4b9c62fea31bd2567228bc4ac68f1af0dbe03b7536d`；解包后
+包含 `arch/arm64/boot/dts/qcom/sm8550-xiaomi-nuwa-ufs.dts`。`boot-dev` 的包
+会少一个 `0002` 补丁，哈希不同。
 
 ## 关于单文件 DTS
 

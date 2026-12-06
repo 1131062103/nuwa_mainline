@@ -34,6 +34,18 @@ tools/check-branches.sh          # 默认对比 main
 tools/check-branches.sh origin/main
 ```
 
+## 推送
+
+三个分支一起原子推送（要么全成功，要么全不变）：
+
+```sh
+git push --atomic origin main boot-dev uefi-dev
+```
+
+远端目前只有 `boot-dev`；这次会创建 `main` 和 `uefi-dev`，并触发 CI。
+HTTPS 远端需要 token/credential helper，或改用 SSH URL；本机没有保存凭据时
+`git push` 会提示输入。
+
 ## 产物
 
 - `uefi/artifacts/`、`boot/artifacts/` 只保存**已验证**的产物；`out/` 是临时构建。
