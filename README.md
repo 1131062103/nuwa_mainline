@@ -17,7 +17,7 @@ GPT (4 KiB sectors)
 | 分支 | 方案 | 启动链 | 产物 |
 | --- | --- | --- | --- |
 | `boot-dev` | ABL 直启 | ABL → `boot_b` 中的 Android boot.img（header v4）→ 内建主线 DTB → initramfs → `switch_root` | 约 17 MB 的 boot.img |
-| `uefi-dev` | UEFI 启动 | ABL → `boot_b` 中的 Mu UEFI → UniXNU → ESP 上的 EFI-stub 内核 → `switch_root` | `Mu-*.img` + `NUWA-K-*.efi` + DTB + ESP |
+| `uefi-dev` | UEFI 启动 | ABL → `boot_b` 中的 Mu UEFI → UniXNU → ESP 上的 EFI-stub 内核 → `switch_root` | `Mu-*.img` + `NUWA-Linux-*.efi` + DTB + ESP |
 
 `main` 只保存共享工程：内核补丁、initramfs 基础树、分区工具、构建入口和文档。具体方案位于对应分支：
 

@@ -7,7 +7,7 @@ ABL
  └─ fastboot boot uefi/firmware/Mu-nuwa-screenlog-*.img
      └─ BDS → UniXNU
          └─ ESP /EFI/UniXNU/unixnu.toml
-             ├─ /EFI/Linux/NUWA-K-7.3.0-sm8550.efi
+             ├─ /EFI/Linux/NUWA-Linux-7.3.0-sm8550.efi
              └─ /nuwa-ufs.dtb
                  └─ initramfs → /dev/sda33 → switch_root → Fedora
 ```
@@ -21,7 +21,7 @@ ABL
 | `config/nuwa-ufs.dtb` | 已验证的 DTB（sha256 `7f34bd39…`） |
 | `firmware/Mu-nuwa-screenlog-10c3dc92.img` | 已知可用的 Mu UEFI 固件 |
 | `firmware/patches/` | 固件源码的本地改法 |
-| `artifacts/NUWA-K-7.3.0-sm8550.efi` | 已验证内核（sha256 `a4d44428…`）；`./build.sh all` 只写 `out/`，`release` 才覆盖此文件 |
+| `artifacts/NUWA-Linux-7.3.0-sm8550.efi` | 已验证内核（sha256 `170d1506…`）；`./build.sh all` 只写 `out/`，`release` 才覆盖此文件 |
 | `alternatives/` | 第二个 UEFI 启动方案的占位 |
 
 ## 构建
@@ -34,7 +34,7 @@ git switch uefi-dev
 ./build.sh verify
 ```
 
-- `all` 使用共享内核补丁 + 本分支的 `kernel/patches/0002-uefi-efifb-switchroot.patch`，关闭内建 DTB，产出 `out/uefi/NUWA-K-7.3.0-sm8550.efi`。
+- `all` 使用共享内核补丁 + 本分支的 `kernel/patches/0002-uefi-efifb-switchroot.patch`，关闭内建 DTB，产出 `out/uefi/NUWA-Linux-7.3.0-sm8550.efi`。
 - `esp` 生成 320 MiB 的 FAT32 4K 扇区测试镜像；真正的 ESP（`sda34`，1.001 GiB）不需要这个镜像，直接用 `deploy`。
 - 默认使用 `config/nuwa-ufs.dtb`（已验证）。`REBUILD_DTB=1 ./build.sh image` 才会用本次编译的 DTB；两者目前只差 ramoops 保留内存窗口。
 

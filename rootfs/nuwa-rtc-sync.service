@@ -1,0 +1,7 @@
+[Unit]
+Description=Sync PMIC RTC from system clock
+After=time-sync.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/nuwa-rtc-sync

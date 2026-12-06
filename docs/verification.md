@@ -29,7 +29,7 @@
 
 | 项 | 值 |
 | --- | --- |
-| 已发布 EFI 内核 | `NUWA-K-7.3.0-sm8550.efi`，44,030,464 B，`a4d4442876df659fe2d122e85929ec9cc90784e3236bfcda403c56ea665d2070` |
+| 已发布 EFI 内核 | `NUWA-Linux-7.3.0-sm8550.efi`，44,030,464 B，`170d1506450003bc7a8bd9d786b563c827276695e4b8aef6acb5146251bc93bb` |
 | 已发布 DTB | `nuwa-ufs.dtb`，144,393 B，`7f34bd398dddbeebba579b58c9cf7bbb17c3a7973a437eeec2b58c6ff6fa5f69` |
 | Mu UEFI 固件 | 2,136,064 B，`10c3dc9282029deedb782e1068e5fa82174d12ba32b09365cb943c4039a3ddfd` |
 | 重建候选 EFI | 44,030,464 B，`2d6d3e6ffa0d6be4c2f9e6260ed01921625d0f759bc2beaec927ef0e3272b0ff` |

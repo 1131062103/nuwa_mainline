@@ -94,7 +94,7 @@ fastboot boot uefi/firmware/Mu-nuwa-screenlog-*.img
 
 - 长按电源断电，重新 `fastboot boot`。
 - 确认 fastboot 会话没有在之前失败后拒绝后续镜像；必要时 `fastboot reboot bootloader`。
-- 确认 ESP 上的 `/EFI/UniXNU/unixnu.toml` 和 `/EFI/Linux/NUWA-K-*.efi` 存在。
+- 确认 ESP 上的 `/EFI/UniXNU/unixnu.toml` 和 `/EFI/Linux/NUWA-Linux-*.efi` 存在。
 
 ### UEFI 内核起来了但没到 systemd
 

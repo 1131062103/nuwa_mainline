@@ -49,7 +49,7 @@ ABL
  └─ boot_b: Mu-nuwa UEFI (EDK2 + BootShim)
      └─ BDS → UniXNU
          └─ ESP /EFI/UniXNU/unixnu.toml
-             └─ /EFI/Linux/NUWA-K-*.efi (EFI-stub Image)
+             └─ /EFI/Linux/NUWA-Linux-*.efi (EFI-stub Image)
                  ├─ DTB = nuwa-ufs.dtb
                  ├─ cmdline = iommu.passthrough=0, msm.modeset=0, blacklist...
                  └─ initramfs → switch_root → Fedora 45
