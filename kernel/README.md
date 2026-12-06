@@ -16,7 +16,10 @@
 
 补丁相对固定提交 `KERNEL_COMMIT` 生成。新增改动应更新补丁，不要直接把修改后的整棵内核树提交进仓库。
 
-本仓库只保留一份最终可用的 `sm8550-xiaomi-nuwa-ufs.dts`。历史上的 `diag-drm*.dts`、`diag-noicc.dts`、`diag-usbtune.dts` 等实验树没有进入主线；它们的作用已经合并到最终 DTS 或记录在原归档中。
+最终 DTS 在 `patches/0001-nuwa-kernel-support.patch` 里，执行 `./build.sh sources`
+后位于 `work/linux/arch/arm64/boot/dts/qcom/sm8550-xiaomi-nuwa-ufs.dts`（见
+`../docs/source.md`）。历史上的 `diag-drm*.dts`、`diag-noicc.dts`、`diag-usbtune.dts`
+等实验树没有进入主线；它们的作用已经合并到最终 DTS 或记录在原归档中。
 
 ## 内建 DTB
 
