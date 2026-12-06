@@ -21,7 +21,7 @@ ABL
 | `config/nuwa-ufs.dtb` | 已验证的 DTB（sha256 `7f34bd39…`） |
 | `firmware/Mu-nuwa-screenlog-10c3dc92.img` | 已知可用的 Mu UEFI 固件 |
 | `firmware/patches/` | 固件源码的本地改法 |
-| `artifacts/NUWA-K-7.3.0-sm8550.efi` | 已验证内核（sha256 `a4d44428…`） |
+| `artifacts/NUWA-K-7.3.0-sm8550.efi` | 已验证内核（sha256 `a4d44428…`）；`./build.sh all` 只写 `out/`，`release` 才覆盖此文件 |
 | `alternatives/` | 第二个 UEFI 启动方案的占位 |
 
 ## 构建
