@@ -40,8 +40,7 @@ mkbootimg --header_version 4 --os_version 13.0.0 --os_patch_level 2022-11 \
 	--cmdline "$cmdline" \
 	--output "$OUTPUT"
 
-unpack_bootimg --boot_img "$OUTPUT" --out "$tmp/unpacked" --format mkbootimg \
-	> "$tmp/header.txt"
+unpack_bootimg --boot_img "$OUTPUT" --out "$tmp/unpacked" > "$tmp/header.txt"
 grep -E 'header version|kernel_size|ramdisk size|command line args' "$tmp/header.txt"
 printf 'sha256 %s\n' "$(sha256 "$OUTPUT")"
 printf 'size   %s bytes\n' "$(stat -c%s "$OUTPUT")"
