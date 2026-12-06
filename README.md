@@ -63,6 +63,7 @@ git switch main         # 共享基线和索引
 | [docs/build.md](docs/build.md) | 依赖、源码准备、内核/DTB/镜像构建、复现 |
 | [docs/recovery.md](docs/recovery.md) | 回到 Android、槽位重试、UEFI/ABL 故障恢复 |
 | [docs/rootfs.md](docs/rootfs.md) | Fedora rootfs、fstab、网络和模块 |
+| [docs/verification.md](docs/verification.md) | 本次构建验证、镜像哈希、重复打包结果 |
 | [docs/status.md](docs/status.md) | 当前可用能力、已知限制、验证记录 |
 | [docs/README.md](docs/README.md) | 文档索引 |
 
