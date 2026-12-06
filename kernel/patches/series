@@ -1,3 +1,9 @@
-# Applied in order by tools/prepare-kernel.sh.
-0001-nuwa-kernel-support.patch
+01-arch.patch
+02-drm.patch
+03-usb.patch
+04-soc.patch
+05-wifi.patch
+06-audio.patch
+07-dts.patch
+08-other.patch
 0002-nuwa-usb-gadget-name.patch

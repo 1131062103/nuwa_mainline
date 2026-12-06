@@ -9,14 +9,15 @@
 
 ## 补丁
 
-| 文件 | 内容 | 使用分支 |
-| --- | --- | --- |
-| `patches/0001-nuwa-kernel-support.patch` | 内建 DTB 机制、`sm8550-xiaomi-nuwa-ufs.dts`、DSI/DPU/面板/GDSC、USB DWC3/PHY、interconnect、SMMU、ath11k 与音频修正（29 个文件） | 两个方案共用 |
-| `patches/0002-nuwa-usb-gadget-name.patch` | g_ether 设备名 `nuwa` / `nuwa linux` | boot-dev 跳过 |
+`patches/series` 是应用顺序，`patches/01-arch.patch` … `08-other.patch`
+按子系统拆分（详见 `patches/README.md`），`0002-nuwa-usb-gadget-name.patch`
+是 g_ether 名称；boot-dev 跳过 0002。
 
-补丁相对固定提交 `KERNEL_COMMIT` 生成。新增改动应更新补丁，不要直接把修改后的整棵内核树提交进仓库。
+补丁相对固定提交 `KERNEL_COMMIT` 生成。修改 `work/linux` 后用
+`./build.sh patches-regen` 回写；不要直接把修改后的整棵内核树提交进仓库。
+整块补丁只用于审查：`./build.sh patches-merge`。
 
-最终 DTS 在 `patches/0001-nuwa-kernel-support.patch` 里，执行 `./build.sh sources`
+最终 DTS 在 `patches/07-dts.patch` 里，执行 `./build.sh sources`
 后位于 `work/linux/arch/arm64/boot/dts/qcom/sm8550-xiaomi-nuwa-ufs.dts`（见
 `../docs/source.md`）。历史上的 `diag-drm*.dts`、`diag-noicc.dts`、`diag-usbtune.dts`
 等实验树没有进入主线；它们的作用已经合并到最终 DTS 或记录在原归档中。

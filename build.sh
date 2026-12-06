@@ -14,6 +14,8 @@ Shared:
   sources             export the pinned kernel and apply patches
   source-path         print the materialised source tree path
   source-archive      export the patched source as a tarball
+  patches-merge       merge the split series into one review patch
+  patches-regen       regenerate the split series from work/linux
   clean               remove work/ and out/
   gpt <dump>          validate a raw GPT dump against tools/partition/layout.json
 
@@ -61,6 +63,8 @@ case "$cmd" in
 		fi
 		exec "$ROOT/tools/export-source.sh" "$@"
 		;;
+	patches-merge) exec "$ROOT/tools/merge-kernel-patches.sh" "$@" ;;
+	patches-regen) exec "$ROOT/tools/regen-kernel-patches.sh" "$@" ;;
 	clean)
 		rm -rf "$WORK_DIR" "$OUT_DIR"
 		log "removed $WORK_DIR and $OUT_DIR"
