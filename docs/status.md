@@ -38,6 +38,9 @@
 - `nuwa-audio.service` 改为 `Type=simple`，音频模块在后台加载，不再阻塞
   `multi-user.target`（原先要等 ~60 秒）。
 - `nuwa-boot-success` 每次启动执行 `qbootctl -m b`，b 槽保持 `Successful: 1`。
+- 2026-12-06 已将 Mu UEFI 写入 `boot_b` 并设为 slot b：ABL 默认直接进入
+  UniXNU，不再需要 `fastboot boot`。boot_b 原内容备份在
+  `/tmp/nuwa-backup/boot_b-20261206-221054.img`（`33f279c7…`）。
 
 ## 已知缺口
 

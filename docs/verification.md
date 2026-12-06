@@ -201,3 +201,18 @@ msm 测试的 SSH 短暂可见后断开，是用户主动关机，不是崩溃�
 - `efifb-fallback` = 旧参数（`msm.modeset=0` + blacklist）；
 - 主内核 = `b424b0fd2fa6652a445cf2ece4c61b6d63a39c73257cae1700455a1569e20d6b`（组合 initramfs）；
 - `nuwa-fbcon-release` 去掉 `EFI VGA` 限制，msm/efifb 两条路径都适用。
+
+## 2026-12-06 22:40 写入 boot_b（UEFI 默认启动，已上机验证）
+
+```sh
+fastboot flash boot_b uefi/firmware/Mu-nuwa-handoff-clear-e752e52a.img
+fastboot --set-active=b
+fastboot reboot
+```
+
+结果：ABL 直接进入 UniXNU；默认 `fedora`（msm + 组合 initramfs）启动，
+SSH 约 30 秒，`systemd running`，0 失败单元，`fb0=msmdrmfb 1440x3200`，
+`qbootctl -n b` 为 successful，`printk=1`、`vtcon1=0`。
+
+boot_b 原内容备份：`/tmp/nuwa-backup/boot_b-20261206-221054.img`
+（sha256 `33f279c7f82b2b4bcfa56dfea8a49143ebd3e9f3f237f8c3cdcdc46372fc09fd`）。
