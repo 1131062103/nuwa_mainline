@@ -27,12 +27,13 @@
 - USB NCM `usb0` = 192.168.42.1，SSH 可用；USB 设备名为 `nuwa linux`。
 - 必需参数：`iommu.passthrough=0`、`msm.modeset=0`、
   `initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init`、`fbcon=font:TER16x32`。
-- UEFI initramfs 固定为已验证的 `uefi/config/initramfs-verified.cpio`；交接对解包足迹敏感，
-  组合路径仅作实验（见 [verification.md](verification.md)）。
-- 显示为 efifb 1440x3200；fbcon 文本区限制在面板可见的顶部 2000px（`90x62`）。
-  正常菜单项 `loglevel=6` 且不使用 `keep_bootcon`/`ignore_loglevel`；
-  orbital 启动后 `nuwa-fbcon-release` 解绑 fbcon，日志不再滚动 orbital。
-  msm/DPU/DSI 尚未在 UEFI 路线接管。
+- UEFI initramfs 默认使用组合树（base + init/rescue + diag-init），2026-12-06
+  上机验证；`uefi/config/initramfs-verified.cpio` 保留为
+  `USE_VERIFIED_INITRAMFS=1` 的回退。
+- 显示默认走 msm DRM（2026-12-06 验证，Orbital 侧边栏不透明）；菜单
+  `efifb-fallback` 保留旧参数。efifb 回退路径下 fbcon 文本区仍限制在
+  顶部 2000px（`90x62`），`nuwa-fbcon-release` 在 Orbital 启动后释放 fbcon
+  并把 console loglevel 设为 1。
 - `nuwa-audio.service` 改为 `Type=simple`，音频模块在后台加载，不再阻塞
   `multi-user.target`（原先要等 ~60 秒）。
 - `nuwa-boot-success` 每次启动执行 `qbootctl -m b`，b 槽保持 `Successful: 1`。
@@ -53,7 +54,10 @@
 10. **B 槽重试计数**：已由 `nuwa-boot-success`（`qbootctl -m b`）在每次启动后
     标记成功，ABL 不再扣减 `slot-retry-count:b`。
 11. **模块 ABI**：部分本地模块和旧内核硬绑；重编内核后需要重编模块。
-12. **UEFI 显示**：仍借用 Mu 的 framebuffer，没有 DRM 接管。
+12. **UEFI 显示**：msm DRM 已接管（默认）；efifb 保留为回退。侧边栏透明问题
+    在 msm 下消失。
+14. **重启/关机**：`systemctl reboot` 有时只关机不重启（设备/UEFI 复位路径），
+    需要长按电源；待查。
 13. **上游化**：面板、DSI、UFS DTS 和 USB PHY 调参仍是本地补丁。
 
 ## 未验证/不在本仓库范围

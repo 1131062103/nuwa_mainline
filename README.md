@@ -51,9 +51,8 @@ tools/verify-live.sh        # 部署后检查运行状态
 
 - `boot-dev`：Android boot header v4；内建主线 DTB；UFS/rootfs、USB NCM、显示、Wi-Fi 已在 Fedora 45 环境验证。
 - `uefi-dev`：Mu UEFI → UniXNU → ESP 内核 → Fedora 45 全链路已验证；systemd、67 个模块、Wi-Fi、USB 网络和 SSH 正常。
-- UEFI 显示目前是 `efifb` 控制台 + Qt EGLFS/msm 用户态显示的混合路径；控制台已做
-  top-down、2000px 文本区和 fbcon 释放。菜单里的 `msm-drm` 测试项用于评估让
-  msm DRM 完整接管（见 `docs/adr/0001`）。
+- UEFI 显示默认走 msm DRM（2026-12-06 验证），`efifb-fallback` 保留旧参数；
+  efifb 回退路径仍使用 top-down、2000px 文本区和 fbcon 释放（见 `docs/adr/0001`）。
 - 两个方案都保留 `fastboot --set-active=a` 回 Android 的路径。
 
 详细现状、已知缺口和风险见 [docs/status.md](docs/status.md)；构建环境见 [docs/build.md](docs/build.md)。

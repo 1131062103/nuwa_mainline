@@ -17,13 +17,13 @@ ABL
 | 路径 | 说明 |
 | --- | --- |
 | `config/uefi.config` | 已验证的完整 kconfig（EFI stub、efifb、UFS、g_ether） |
-| `config/unixnu.toml` | 默认 Fedora 项、known-good 回滚项、带 `initcall_debug` 的调试项 |
+| `config/unixnu.toml` | 默认 Fedora（msm）、efifb 回退、known-good、debug |
 | `config/nuwa-ufs.dtb` | 已验证的 DTB（sha256 `7f34bd39…`） |
 | `firmware/Mu-nuwa-handoff-clear-e752e52a.img` | 当前 Mu UEFI 固件（交接前清屏） |
 | `firmware/Mu-nuwa-screenlog-10c3dc92.img` | 原始固件（回退用） |
 | `firmware/patches/` | 固件源码的本地改法 |
 | `patches/` | UEFI 专用内核补丁（earlycon/fbcon 可见区与 top-down 输出） |
-| `artifacts/NUWA-Linux-7.3.0-sm8550.efi` | 已验证内核（sha256 `c24de4c4…`）；`./build.sh all` 只写 `out/`，`release` 才覆盖此文件 |
+| `artifacts/NUWA-Linux-7.3.0-sm8550.efi` | 已验证内核（sha256 `b424b0fd…`）；`./build.sh all` 只写 `out/`，`release` 才覆盖此文件 |
 | `alternatives/` | 第二个 UEFI 启动方案的占位 |
 
 ## 构建

@@ -7,10 +7,9 @@ require_scheme uefi
 SCHEME_DIR="$PROJECT_ROOT/uefi"
 KDIR="$WORK_DIR/uefi-kernel"
 IR="$WORK_DIR/uefi-initramfs"
-# Boot-critical: the UEFI hand-off is sensitive to the initramfs's unpacked
-# memory footprint.  The verified cpio (extracted from the working efi7 image)
-# must be pinned; recomposing from the base tree can hang a driver initcall.
-# Set USE_COMPOSED_INITRAMFS=1 to experiment with the composed tree instead.
+# The composed initramfs (base tree + init/rescue + diag-init) is the default;
+# it was validated on hardware on 2026-12-06.  The cpio extracted from the
+# working efi7 image is kept as a fallback: USE_VERIFIED_INITRAMFS=1.
 VERIFIED_IR="$SCHEME_DIR/config/initramfs-verified.cpio"
 OUT="$OUT_DIR/uefi"
 STAGE="$WORK_DIR/uefi-esp"
@@ -25,11 +24,13 @@ ESP_SIZE=320M
 prepare() { "$PROJECT_ROOT/tools/prepare-kernel.sh" uefi "$@"; }
 
 build_kernel() {
-	local ir="$VERIFIED_IR"
-	if [ "${USE_COMPOSED_INITRAMFS:-0}" = 1 ] || [ ! -f "$ir" ]; then
+	local ir="$IR"
+	if [ "${USE_VERIFIED_INITRAMFS:-0}" = 1 ]; then
+		ir="$VERIFIED_IR"
+		[ -f "$ir" ] || die "verified initramfs not found: $ir"
+	else
 		"$PROJECT_ROOT/tools/mkinitramfs.sh" --out "$IR" \
 			--init "$PROJECT_ROOT/kernel/initramfs/init-rootfs"
-		ir="$IR"
 	fi
 	log "initramfs: $ir ($(sha256 "$ir"))"
 	"$PROJECT_ROOT/tools/build-kernel.sh" \

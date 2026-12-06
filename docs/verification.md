@@ -172,3 +172,24 @@ critical-chain: multi-user -> nuwa-usb-replug 5.065s；无 nuwa-audio
 
 对比修复前的 `9.280s (kernel) + 1min 4.590s (userspace) = 1min 13.870s`。
 kernel 时间大幅下降也来自 fbcon 不再把整屏滚动刷到 framebuffer。
+
+## 2026-12-06 22:20 msm DRM 与组合 initramfs 验证
+
+| 测试 | 菜单项 | 结果 |
+| --- | --- | --- |
+| 组合 initramfs | `initramfs-test`（5） | 正常启动；`CONFIG_INITRAMFS_SOURCE` 指向组合树；SSH 25s；无失败单元 |
+| msm DRM | `msm-drm`（4） | 正常进入系统；Orbital 侧边栏不透明，和 boot_b 一致 |
+
+msm 测试的 SSH 短暂可见后断开，是用户主动关机，不是崩溃。
+
+结论：
+
+- 组合 initramfs（含 `/diag-init`）可以作为默认，不再需要 pinned cpio；
+- 去掉 `msm.modeset=0` 和 `initcall_blacklist` 后，msm DRM 可以正常接管显示。
+
+据此默认改为：
+
+- `fedora` = msm 参数；
+- `efifb-fallback` = 旧参数（`msm.modeset=0` + blacklist）；
+- 主内核 = `b424b0fd2fa6652a445cf2ece4c61b6d63a39c73257cae1700455a1569e20d6b`（组合 initramfs）；
+- `nuwa-fbcon-release` 去掉 `EFI VGA` 限制，msm/efifb 两条路径都适用。
