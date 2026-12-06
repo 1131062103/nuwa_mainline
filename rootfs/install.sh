@@ -26,6 +26,10 @@ install -m 0644 "$SELF/nuwa-fbcon-release.service"   /etc/systemd/system/
 install -m 0644 "$SELF/nuwa-boot-success.service"    /etc/systemd/system/
 install -m 0644 "$SELF/nuwa-audio.service"           /etc/systemd/system/
 
+install -d /etc/systemd/system/systemd-networkd-wait-online.service.d
+install -m 0644 "$SELF/systemd-networkd-wait-online.service.d/any.conf" \
+	/etc/systemd/system/systemd-networkd-wait-online.service.d/
+
 systemctl daemon-reload
 for unit in nuwa-usb-replug.service nuwa-rtc-sync.service \
 	nuwa-fbcon-release.service nuwa-boot-success.service nuwa-audio.service; do
