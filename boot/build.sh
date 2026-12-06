@@ -23,6 +23,7 @@ kernel_rootfs() {
 		--config "$SCHEME_DIR/config/boot.config" \
 		--out "$KDIR" --image Image.gz --dtb sm8550-xiaomi-nuwa-ufs \
 		--initramfs "$BOOT_IR" --builtin-dtb 1
+	cp -f "$KDIR/arch/arm64/boot/Image.gz" "$WORK_DIR/boot-rootfs-Image.gz"
 }
 
 kernel_diag() {
@@ -35,10 +36,11 @@ kernel_diag() {
 }
 
 package_image() {
-	local img=$1
+	local img=$1 kernel=${2:-"$KDIR/arch/arm64/boot/Image.gz"}
+	[ -f "$kernel" ] || die "kernel image not found: $kernel"
 	mkdir -p "$OUT"
 	"$PROJECT_ROOT/tools/mkbootimg.sh" \
-		--kernel "$KDIR/arch/arm64/boot/Image.gz" \
+		--kernel "$kernel" \
 		--output "$OUT/$img" \
 		--cmdline-file "$SCHEME_DIR/config/boot.cmdline"
 }
@@ -120,9 +122,7 @@ case "${1:-all}" in
 		shift || true
 		prepare "$@"
 		kernel_rootfs
-		package_image "$BOOT_IMG"
-		# Keep the rootfs image, then reuse the same build directory for diag.
-		cp "$KDIR/arch/arm64/boot/Image.gz" "$WORK_DIR/boot-rootfs-Image.gz"
+		package_image "$BOOT_IMG" "$WORK_DIR/boot-rootfs-Image.gz"
 		kernel_diag
 		package_image "$DIAG_IMG"
 		verify "$OUT"
@@ -143,8 +143,8 @@ case "${1:-all}" in
 		package_image "$DIAG_IMG"
 		;;
 	image)
-		[ -f "$KDIR/arch/arm64/boot/Image.gz" ] || die "run './build.sh kernel' first"
-		package_image "$BOOT_IMG"
+		[ -f "$WORK_DIR/boot-rootfs-Image.gz" ] || die "run './build.sh kernel' first"
+		package_image "$BOOT_IMG" "$WORK_DIR/boot-rootfs-Image.gz"
 		;;
 	verify) verify "${2:-$ART}" ;;
 	flash) shift || true; flash_image "${1:-}" flash ;;
