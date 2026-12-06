@@ -1,0 +1,3 @@
+# Applied in order by tools/prepare-kernel.sh.
+0001-nuwa-kernel-support.patch
+0002-nuwa-usb-gadget-name.patch

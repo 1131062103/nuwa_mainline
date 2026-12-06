@@ -1,0 +1,81 @@
+name: ci
+
+on:
+  push:
+    branches: [main, boot-dev, uefi-dev]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install shellcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y shellcheck
+      - name: Shell scripts
+        run: |
+          shellcheck -S error build.sh tools/*.sh
+          for s in rootfs/install.sh rootfs/nuwa-*; do
+            case "$s" in *.service) continue;; esac
+            shellcheck -S error -s sh "$s"
+          done
+      - name: Menu TOML
+        run: python3 -c "import tomllib; tomllib.load(open('uefi/config/unixnu.toml','rb'))"
+
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify published artifacts
+        run: |
+          if [ -d uefi ] || [ -d boot ]; then
+            ./build.sh verify
+          else
+            echo "shared branch: no scheme artifacts to verify"
+          fi
+
+  patches:
+    if: github.ref_name != 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Materialise kernel source
+        run: |
+          . config/device.env
+          git clone --filter=blob:none --branch "$KERNEL_BRANCH" "$KERNEL_REPO" "$RUNNER_TEMP/kernel"
+          git -C "$RUNNER_TEMP/kernel" checkout "$KERNEL_COMMIT"
+      - name: Apply patch series
+        run: |
+          export NUWA_LINUX_SRC="$RUNNER_TEMP/kernel"
+          export NUWA_WORK="$RUNNER_TEMP/work"
+          ./build.sh sources --force
+
+  build:
+    if: github.ref_name != 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-aarch64-linux-gnu bc bison flex \
+            libssl-dev libelf-dev cpio rsync
+      - name: Materialise kernel source
+        run: |
+          . config/device.env
+          git clone --filter=blob:none --branch "$KERNEL_BRANCH" "$KERNEL_REPO" "$RUNNER_TEMP/kernel"
+          git -C "$RUNNER_TEMP/kernel" checkout "$KERNEL_COMMIT"
+      - name: Build kernel
+        run: |
+          export NUWA_LINUX_SRC="$RUNNER_TEMP/kernel"
+          export NUWA_WORK="$RUNNER_TEMP/work"
+          ./build.sh kernel
+      - name: Report Image
+        run: |
+          scheme=uefi
+          [ -d boot ] && scheme=boot
+          sha256sum "$RUNNER_TEMP/work/$scheme-kernel/arch/arm64/boot/Image"
