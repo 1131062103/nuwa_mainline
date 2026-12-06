@@ -153,11 +153,15 @@ deploy() {
 	remote_mount_esp "$host" "$user"
 	ssh "$user@$host" 'cp -f /boot/EFI/UniXNU/unixnu.toml /boot/EFI/UniXNU/unixnu.toml.bak 2>/dev/null || true'
 	# Keep the kernel currently on the ESP as "previous" before replacing it.
-	ssh "$user@$host" "if [ -f '/boot/EFI/Linux/$EFI_NAME' ]; then
-		cp -f '/boot/EFI/Linux/$EFI_NAME' '/boot/EFI/Linux/$PREV_NAME.new' &&
-		cmp -s '/boot/EFI/Linux/$EFI_NAME' '/boot/EFI/Linux/$PREV_NAME.new' &&
-		mv -f '/boot/EFI/Linux/$PREV_NAME.new' '/boot/EFI/Linux/$PREV_NAME'
-	fi" || die "failed to keep previous kernel"
+	# Resolve it from the filenames, not just today's $EFI_NAME, so a version
+	# bump (7.3.0 -> 7.4.0) still preserves the old kernel.
+	ssh "$user@$host" "old=\$(ls -1 /boot/EFI/Linux/NUWA-Linux-*.efi 2>/dev/null |
+		grep -vE 'previous|known-good' | head -1);
+		if [ -n \"\$old\" ] && [ -f \"\$old\" ]; then
+			cp -f \"\$old\" '/boot/EFI/Linux/$PREV_NAME.new' &&
+			cmp -s \"\$old\" '/boot/EFI/Linux/$PREV_NAME.new' &&
+			mv -f '/boot/EFI/Linux/$PREV_NAME.new' '/boot/EFI/Linux/$PREV_NAME'
+		fi" || die "failed to keep previous kernel"
 	put_atomic "$host" "$user" "$OUT/$DTB_NAME" "/boot/$DTB_NAME"
 	put_atomic "$host" "$user" "$OUT/$DTB_NAME" "/boot/EFI/UniXNU/$DTB_NAME"
 	put_atomic "$host" "$user" "$OUT/unixnu.toml" "/boot/EFI/UniXNU/unixnu.toml"
