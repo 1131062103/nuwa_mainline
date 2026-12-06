@@ -12,6 +12,7 @@
 | [branches.md](branches.md) | 共享改动、分支合并、CI 和产物规则 |
 | [firmware-build.md](firmware-build.md) | Mu 固件的固定输入、manifest、构建环境 |
 | [modules.md](modules.md) | 模块 ABI、重编和安装 |
+| [artifacts.md](artifacts.md) | 二进制产物、LFS 迁移和发布附件策略 |
 | [upstreaming.md](upstreaming.md) | 本地补丁的上游拆分计划 |
 | [adr/](adr/) | 已接受的架构决策（efifb、2000px、fbcon 释放、UEFI 默认启动） |
 
