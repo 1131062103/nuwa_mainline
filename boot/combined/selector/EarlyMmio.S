@@ -1,6 +1,8 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
 // Guard only the specified MMIO instruction, restoring ABL's vector and
-// exception registers before returning. No MMU/cache/interrupt setup.
+// exception registers before returning. No MMU/cache/interrupt setup; the
+// selector may run with its identity map on, so the MMU state is not
+// checked here.
 .text
 .p2align 2
 .global PianoEarlyRead32
@@ -18,9 +20,6 @@ PianoEarlyWrite32:
   b.ne .Lunsupported
   mrs x9, SPSel
   cmp x9, #1
-  b.ne .Lunsupported
-  mrs x9, sctlr_el1
-  tst x9, #1
   b.ne .Lunsupported
   stp x19, x20, [sp, #-64]!
   mrs x19, vbar_el1

@@ -5,7 +5,9 @@ SECTIONS {
   .text : { KEEP(*(.text.entry)) *(.text*) }
   .rodata : ALIGN(16) { *(.rodata*) }
   .data : ALIGN(16) { *(.data*) }
-  . = ALIGN(16);
+  /* The cache-control code invalidates the image and the stack separately:
+   * keep the boundary on a cache line. */
+  . = ALIGN(64);
   .stack (NOLOAD) : {
     __stack_start = .;
     . += 8192;

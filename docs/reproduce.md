@@ -37,10 +37,10 @@
 | `nuwa-diag-7.3.0-sm8550.img` | `8467b6eef7b1bed8bcc7da3f72570146e32e703e7b931b728a1e2de6550ed490` |
 | `NUWA-Linux-7.3.0-sm8550.efi` | `b424b0fd2fa6652a445cf2ece4c61b6d63a39c73257cae1700455a1569e20d6b` |
 | `nuwa-ufs.dtb` | `7f34bd398dddbeebba579b58c9cf7bbb17c3a7973a437eeec2b58c6ff6fa5f69` |
-| `nuwa-combined-menu.img`（MIUI14） | `66369f4feb95ae83cbb69ea50831a00951f680489dfe612866d2776e410e5ad2` |
-| `nuwa-combined-uefi.img`（MIUI14） | `42e5ea18e305a5643a96c0332bf5b5ffedada323d58d4cae9161692b0aff1e5a` |
-| `nuwa-combined-hyperos3-menu.img` | `2e2477ef2e65fc368b25e00323fcec11fc8e558ca1313f0aaac4e9520c480993` |
-| `nuwa-combined-hyperos3-uefi.img` | `1a0d7b0df39aa14b78ebae295a6a48f95baff7187cd0a4ff2c8ea3151a3915e2` |
+| `nuwa-combined-miui14-menu.img`（MIUI14） | `27a56f58360d172cded7520cbc349f76738624d5817defced7c8f4a41f5231a8` |
+| `nuwa-combined-miui14-uefi.img`（MIUI14） | `af476fa580fbd91005cc759332f1b44a1b0703491c5bf1de5de2aea9652d3021` |
+| `nuwa-combined-hyperos3-menu.img` | `f643d9afe25986281e630a3951ff44595b7151a3a3588615a94f2db7ffb8637e` |
+| `nuwa-combined-hyperos3-uefi.img` | `17535af2f338ac006fac5eb42d9a968f3b051cc4fd773270b69251f009bfe088` |
 
 ## 合体 BOOT 的外部输入
 
@@ -72,6 +72,10 @@ Git 不保存空目录，所以 `kernel/initramfs/base/{dev,proc,run,sys,tmp}` �
 
 ## 当前设备状态（2026-12-07）
 
-- `boot_b`：Mu UEFI；ESP：`/EFI/Linux/NUWA-Linux-7.3.0-sm8550.efi` + `nuwa-ufs.dtb`；默认 UEFI。
+- `boot_b`：合体 HyperOS3 优化菜单（`f643d9af...`，默认 UEFI）；ESP：
+  `/EFI/Linux/NUWA-Linux-7.3.0-sm8550.efi` + `nuwa-ufs.dtb`。
 - 活动槽：B；Fedora 45 运行中；WiFi `192.168.2.6`，USB NCM `192.168.42.1` 视 USB 枚举情况而定。
-- 合体 BOOT 只用 `fastboot boot` 做过 RAM 测试，没有写 `boot_a`；菜单镜像不随重启保留。
+- 合体菜单已刷入 `boot_b`；`boot_a` 未动。优化版 2026-12-07 实机验证：默认 UEFI
+  进 Fedora，音量+ 选 Android 进 HyperOS3。回滚镜像：
+  `备份/b-slot-hyperos3-20261207/menu-backup/boot_b-menu-old-2e2477ef.img`（旧菜单）
+  和 `备份/b-slot-hyperos3-20261207/device-backup/boot_b.img`（Mu UEFI）。

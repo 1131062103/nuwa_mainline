@@ -79,7 +79,7 @@ selector() {
 		-Wno-unused-function -DPIANO_EARLY_CHOOSER
 	)
 	local source
-	for source in Entry.S EarlyMmio.S; do
+	for source in Entry.S EarlyMmio.S EarlyMap.S; do
 		clang --target=aarch64-linux-gnu -c "$SEL_DIR/$source" \
 			-o "$WORK/${source%.S}.o"
 	done
@@ -89,7 +89,7 @@ selector() {
 	local objects=(
 		"$WORK/Entry.o" "$WORK/BootSelect.o" "$WORK/BootRequest.o"
 		"$WORK/EarlySplash.o" "$WORK/EarlyKeys.o" "$WORK/EarlyMmio.o"
-		"$WORK/trace_stub.o"
+		"$WORK/EarlyMap.o" "$WORK/trace_stub.o"
 	)
 	ld.lld -T "$SEL_DIR/BootSelect.ld" "${objects[@]}" -o "$WORK/bootselect.elf"
 	llvm-objcopy -O binary "$WORK/bootselect.elf" "$WORK/bootselect.bin"

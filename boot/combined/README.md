@@ -99,13 +99,38 @@ STOCK_BOOT=... UEFI_FD=... BOOTSHIM=... ./build.sh combined verify
 ## 菜单
 
 - 5 秒倒计时，默认 **UEFI**；超时进 UEFI/UniXNU。
-- **音量+** 选 Android，**音量−** 选 UEFI；按音量键后倒计时停止，显示
-  `AUTO START CANCELLED`。
-- **电源键** 确认当前选择；选择只对本次启动生效。
-- 画布：nuwa ABL framebuffer `0xB8000000`，1440×3200；选中项用蓝色边框和
-  `SELECTED` 标签表示。
+- **音量+** 选 Android，**音量−** 选 UEFI；按音量键后倒计时停止，状态区显示
+  `SELECTED: ANDROID/UEFI` 和 `PRESS POWER TO START`。
+- **电源键按下**后整屏显示 `STARTING ANDROID/UEFI` 和
+  `RELEASE KEYS TO CONTINUE`；确认选择，但会等到所有按键松开才跳转。这样电源键
+  不会在 CPU 切到原厂内核时仍被按住（PMIC 会把长按当成关机/重启，bootloader
+  随后进入充电电池动画）。选择只对本次启动生效。
+- 画布：nuwa ABL framebuffer `0xB8000000`，1440×3200；选中项整卡蓝色高亮，
+  带 `SELECTED` 标签。
+- 取消倒计时后，状态区右侧有一个每 0.5 秒闪烁的小方块作为心跳，避免静态页面
+  被误认为死机；松开按键后整屏变为 `STARTING ...` / `PLEASE WAIT...` /
+  `STOCK KERNEL IS BOOTING`（UEFI 启动很快时可能一闪而过）。
 - 如果 ABL 没有提供可用的 `splash_region` 或按键节点，selector 会直接返回
   默认路线（UEFI），不会盲目写显存。
+
+### 为什么现在不卡
+
+selector 被调用时 MMU 是关闭的，此时所有数据访问都被架构视为
+Device-nGnRnE：全屏 1440×3200 白色填充要几百万次不可合并的写，菜单因此
+非常慢。现在 picker 内部会：
+
+1. 丢弃 DTB 窗口里可能残留的 D 缓存行；
+2. 安装 4 GB 恒等映射（四个 1 GB block：`0x80000000-0xBFFFFFFF` 为
+   Normal write-back，其余为 Device-nGnRnE）；
+3. 打开 MMU、D-cache、I-cache，绘制和 DTB 遍历都在缓存里完成；
+4. 每次绘制后按矩形 `dc cvac` 到 PoC，显示控制器能立即看到；
+5. picker 返回后，`Entry.S` 调用 `PianoBootSelectUnmap`：清理 framebuffer 和
+   BootShim 记录、丢弃 selector 自己的缓存行，然后关掉 MMU/caches，再跳原厂
+   内核或 BootShim（两者都要求 MMU 关闭）。
+
+映射只覆盖恒等地址，且只在 EL1 生效；如果进入时 MMU 已经打开或不是 EL1，
+picker 直接回退默认路线，不碰 MMU。按键读取的 MMIO guard 现在允许 MMU 打开
+的状态（异常向量仍在同一恒等映射内）。
 
 ## 实机测试
 
@@ -128,18 +153,31 @@ fastboot --set-active=b
 - MIUI14 + 5 秒菜单：默认 UEFI；音量键停止倒计时并切换选择；电源键确认；
 - 菜单在当前 ABL framebuffer 上绘制，按键和重绘不出现明显拖尾。
 
-本次集成构建（2026-12-07）：
+本次 MMU/cache 优化构建（2026-12-07，已在 B 槽 HyperOS3 实机验证）：
 
 | 输入 | 镜像 | SHA256 |
 | --- | --- | --- |
-| MIUI14 `boot_a` | `nuwa-combined-menu.img` | `66369f4feb95ae83cbb69ea50831a00951f680489dfe612866d2776e410e5ad2` |
-| MIUI14 `boot_a` | `nuwa-combined-uefi.img` | `42e5ea18e305a5643a96c0332bf5b5ffedada323d58d4cae9161692b0aff1e5a` |
-| HyperOS3 `boot.img` | `nuwa-combined-hyperos3-menu.img` | `2e2477ef2e65fc368b25e00323fcec11fc8e558ca1313f0aaac4e9520c480993` |
-| HyperOS3 `boot.img` | `nuwa-combined-hyperos3-uefi.img` | `1a0d7b0df39aa14b78ebae295a6a48f95baff7187cd0a4ff2c8ea3151a3915e2` |
+| MIUI14 `boot_a` | `nuwa-combined-miui14-menu.img` | `27a56f58360d172cded7520cbc349f76738624d5817defced7c8f4a41f5231a8` |
+| MIUI14 `boot_a` | `nuwa-combined-miui14-uefi.img` | `af476fa580fbd91005cc759332f1b44a1b0703491c5bf1de5de2aea9652d3021` |
+| HyperOS3 `boot.img` | `nuwa-combined-hyperos3-menu.img` | `f643d9afe25986281e630a3951ff44595b7151a3a3588615a94f2db7ffb8637e` |
+| HyperOS3 `boot.img` | `nuwa-combined-hyperos3-uefi.img` | `17535af2f338ac006fac5eb42d9a968f3b051cc4fd773270b69251f009bfe088` |
 
-`nuwa-combined-menu.img` 与实机 `fastboot boot` 通过的测试镜像逐字节一致。其余
-镜像只做了结构/请求页校验；HyperOS3 的菜单/Android 原生启动待安装 HyperOS 后
-实机验证。
+MIUI14 的两个镜像使用同一 selector，只做了结构校验；本次实机只验证了 HyperOS3
+（B 槽）的菜单/UEFI/Android 路径。
+
+优化前的 MIUI14 菜单镜像（`66369f4f...`）是 2026-12-07 已在实机 `fastboot boot`
+通过的那一版，行为（默认 UEFI、音量键停止倒计时）相同，但填充全屏时没有启用
+缓存。
+
+本次优化版在 B 槽 HyperOS3 上的实机结果（2026-12-07，`fastboot boot` 和刷入
+`boot_b` 都验证）：
+
+- 默认 UEFI：5 秒后跳转，Fedora `7.3.0-sm8550`、systemd `running`；UEFI 启动很快，
+  `STARTING UEFI` 画面几乎一闪而过；
+- 音量+ 选 Android：HyperOS3 `OS3.0.311.0.WMBCNXM` 正常启动，Magisk root 正常；
+- 选 Android 后到出现启动 logo 的几秒是原厂内核/init 启动，selector 已经退场；
+- 之前选 Android 后出现电池充电图标的根因是电源键仍被按住（PMIC 长按/充电
+  模式），现在确认后显示 `RELEASE KEYS TO CONTINUE`，等所有按键松开再跳转。
 
 ## 与单 Linux 镜像共存
 

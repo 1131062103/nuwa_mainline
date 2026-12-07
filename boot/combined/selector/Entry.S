@@ -96,6 +96,9 @@ _start:
   add x4, x19, x4
   mov x3, x21
 .Lrestore:
+  // Drop the menu's identity map and caches before either target: the stock
+  // kernel and BootShim both expect the MMU off.  Preserves x0-x4/x22-x28.
+  bl PianoBootSelectUnmap
   mov sp, x26
   mov x0, x22
   mov x1, x23

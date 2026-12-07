@@ -1,5 +1,9 @@
 /* SPDX-License-Identifier: BSD-2-Clause-Patent */
-/* Draw only into the inherited ABL framebuffer; no clocks, GPIOs or MMIO. */
+/* Draw only into the inherited ABL framebuffer; no clocks, GPIOs or MMIO
+ * besides the guarded key reads.  PianoEarlyMapOn() installs an identity map
+ * and turns the caches on so drawing and DTB walks are not one Device-nGnRnE
+ * access per pixel/byte.  Entry.S turns everything off again after the
+ * picker returns. */
 #include "BootSelect.h"
 #include "EarlyKeys.h"
 
@@ -22,6 +26,7 @@ void *memcpy(void *Target, const void *Source, unsigned long Bytes) {
 #define FRAME_BASE 0xB8000000ULL
 #define FRAME_WIDTH 1440U
 #define FRAME_HEIGHT 3200U
+#define KERNEL_END_ 0xC0000000ULL
 
 /* Five-column vector pixel glyphs; bit0 is the top row. */
 static const uint8_t mLetters[26][5] = {
@@ -42,8 +47,8 @@ static const uint8_t mDigits[10][5] = {
   {0x06,0x49,0x49,0x29,0x1e}
 };
 
-/* Clean only the cache lines covering a rectangle.  With SCTLR_EL1.C clear
- * the writes already reached memory, so this is just a barrier. */
+/* Clean only the cache lines covering a rectangle.  With the identity map on
+ * this pushes the frame out to DRAM for the display controller. */
 static void FlushRect(uint32_t X, uint32_t Y, uint32_t W, uint32_t H) {
 #if defined(__aarch64__)
   if (!W || !H) return;
@@ -65,11 +70,9 @@ static void FlushRect(uint32_t X, uint32_t Y, uint32_t W, uint32_t H) {
 
 static int CanDraw(const void *Fdt) {
 #if defined(__aarch64__)
-  uint64_t El, Sctlr;
+  uint64_t El;
   __asm__ volatile("mrs %0, CurrentEL" : "=r"(El));
   if (El != 4) return 0;
-  __asm__ volatile("mrs %0, sctlr_el1" : "=r"(Sctlr));
-  if (Sctlr & 1) return 0;
 #endif
   return PianoEarlySplashAllowed(Fdt);
 }
@@ -112,7 +115,12 @@ static void Text(const char *String, uint32_t X, uint32_t Y, uint32_t Scale, uin
   }
 }
 
-/* Keep the ABL splash outside the panels; only the menu regions are white. */
+static int IsSelected(unsigned Target, unsigned Item) {
+  return (Target != 0) == (Item != 0);
+}
+
+/* Full white background once per boot; the ABL framebuffer is black in the
+ * unused area and a partial background looked broken. */
 static void DrawBackground(void) {
   Rect(0, 0, FRAME_WIDTH, FRAME_HEIGHT, 0xFFFFFF);
   Text("SELECT STARTUP", 140, 240, 8, 0x565B63);
@@ -120,35 +128,16 @@ static void DrawBackground(void) {
   FlushRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
 }
 
-static void DrawItemsBase(void) {
-  for (unsigned I = 0; I < 2; ++I) {
-    uint32_t Y = 900 + I * 400;
-    Rect(120, Y, 1200, 300, 0xE7EAF0);
-    Rect(128, Y + 8, 1184, 284, 0xF8F9FB);
-    Text(I ? "UEFI" : "ANDROID", 220, Y + 90, 12, 0x383D46);
-  }
-  FlushRect(120, 900, 1200, 300);
-  FlushRect(120, 1300, 1200, 300);
-}
-
-/* Only the 8 px frame and the SELECTED label change on a selection move. */
-static void DrawSelection(unsigned Target) {
-  for (unsigned I = 0; I < 2; ++I) {
-    int Selected = (Target != 0) == (I != 0);
-    uint32_t Y = 900 + I * 400;
-    uint32_t FrameColor = Selected ? 0x4273E2 : 0xE7EAF0;
-    Rect(120, Y, 1200, 8, FrameColor);
-    Rect(120, Y + 292, 1200, 8, FrameColor);
-    Rect(120, Y, 8, 300, FrameColor);
-    Rect(1312, Y, 8, 300, FrameColor);
-    Rect(980, Y + 110, 288, 42, 0xF8F9FB);
-    if (Selected) Text("SELECTED", 980, Y + 110, 6, 0x4273E2);
-    FlushRect(120, Y, 1200, 8);
-    FlushRect(120, Y + 292, 1200, 8);
-    FlushRect(120, Y, 8, 300);
-    FlushRect(1312, Y, 8, 300);
-    FlushRect(980, Y + 110, 288, 42);
-  }
+/* Redraw one card completely.  The selected card gets a blue frame, a light
+ * blue body and a SELECTED label; the unselected one is neutral. */
+static void DrawItem(unsigned I, int Selected) {
+  uint32_t Y = 900 + I * 400;
+  Rect(120, Y, 1200, 300, Selected ? 0x4273E2 : 0xE7EAF0);
+  Rect(128, Y + 8, 1184, 284, Selected ? 0xE6EEFF : 0xF8F9FB);
+  Text(I ? "UEFI" : "ANDROID", 220, Y + 90, 12,
+       Selected ? 0x1F3FA6 : 0x383D46);
+  if (Selected) Text("SELECTED", 980, Y + 110, 6, 0x4273E2);
+  FlushRect(120, Y, 1200, 300);
 }
 
 static void DrawHints(int HaveKeys) {
@@ -162,7 +151,10 @@ static void DrawHints(int HaveKeys) {
   FlushRect(100, 2600, 1240, 450);
 }
 
-static void DrawCountdown(unsigned Seconds, int Auto) {
+/* Countdown or cancelled status.  Leaving the countdown stops the timer and
+ * shows the current choice; the small square is blinked by the main loop so
+ * the static page never looks hung. */
+static void DrawStatus(unsigned Selected, unsigned Seconds, int Auto) {
   Rect(100, 2100, 1240, 260, 0xFFFFFF);
   if (Auto) {
     char Count[] = "AUTO START IN 5 SECONDS";
@@ -172,16 +164,37 @@ static void DrawCountdown(unsigned Seconds, int Auto) {
     if (Seconds) Rect(120, 2210, 240 * Seconds, 10, 0x4273E2);
     Text("DEFAULT: UEFI", 120, 2280, 5, 0x8A909A);
   } else {
-    Text("AUTO START CANCELLED", 120, 2120, 6, 0x2254B5);
-    Text("PRESS POWER TO CONFIRM", 120, 2280, 5, 0x8A909A);
+    Text(Selected ? "SELECTED: UEFI" : "SELECTED: ANDROID",
+         120, 2120, 6, 0x2254B5);
+    Text("PRESS POWER TO START", 120, 2280, 5, 0x656B75);
+    Rect(900, 2286, 24, 24, 0x4273E2);
   }
   FlushRect(100, 2100, 1240, 260);
 }
 
-static void DrawFinal(int Selected) {
-  Rect(100, 2100, 1240, 260, 0xFFFFFF);
-  Text(Selected ? "STARTING UEFI" : "STARTING ANDROID", 120, 2120, 8, 0x656B75);
-  FlushRect(100, 2100, 1240, 260);
+static void DrawBlink(int On) {
+  Rect(900, 2286, 24, 24, On ? 0x4273E2 : 0xFFFFFF);
+  FlushRect(900, 2286, 24, 24);
+}
+
+/* Shown when a key is still held at confirm/timeout: starting the stock
+ * kernel now would leave the PMIC in a long-press Power reset and drop the
+ * bootloader into its charging battery animation.  Full screen so the
+ * transition is unmistakable. */
+static void DrawArmed(unsigned Selected) {
+  Rect(0, 0, FRAME_WIDTH, FRAME_HEIGHT, 0xFFFFFF);
+  Text(Selected ? "STARTING UEFI" : "STARTING ANDROID", 140, 1260, 12, 0x2254B5);
+  Text("RELEASE KEYS TO CONTINUE", 140, 1500, 6, 0x656B75);
+  FlushRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
+}
+
+static void DrawFinal(unsigned Selected) {
+  Rect(0, 0, FRAME_WIDTH, FRAME_HEIGHT, 0xFFFFFF);
+  Text(Selected ? "STARTING UEFI" : "STARTING ANDROID", 140, 1260, 12, 0x2254B5);
+  Text("PLEASE WAIT...", 140, 1500, 6, 0x656B75);
+  Text(Selected ? "UEFI IS TAKING OVER" : "STOCK KERNEL IS BOOTING",
+       140, 1600, 4, 0x8A909A);
+  FlushRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
 }
 
 /* The picker already leaves its final "STARTING ..." frame; nothing to add. */
@@ -191,6 +204,27 @@ void PianoEarlyDrawSplash(const void *Fdt) {
 
 unsigned PianoEarlyChoose(const void *Fdt, unsigned DefaultTarget) {
 #if defined(__aarch64__)
+  /* Cache maintenance by VA before the map is installed assumes VA == PA;
+   * only EL1 with the MMU off satisfies that.  This also avoids touching
+   * the EL2 translation regime when the selector is entered there. */
+  uint64_t El, Sctlr;
+  __asm__ volatile("mrs %0, CurrentEL" : "=r"(El));
+  if (El != 4) return DefaultTarget;
+  __asm__ volatile("mrs %0, sctlr_el1" : "=r"(Sctlr));
+  if (Sctlr & 1) return DefaultTarget;
+  /* The DTB was read with caches off by the caller, so memory is
+   * authoritative; drop stale lines in the window the walker may touch
+   * while VA == PA still holds. */
+  {
+    uintptr_t Address = (uintptr_t)Fdt;
+    if (Address >= 0x80000000ULL && Address < KERNEL_END_) {
+      uintptr_t Bytes = KERNEL_END_ - Address;
+      if (Bytes > PIANO_SELECT_MAX_FDT) Bytes = PIANO_SELECT_MAX_FDT;
+      PianoEarlyDiscardCache((void *)Address, (unsigned long)Bytes);
+    }
+  }
+  /* Identity map + caches: this is what makes the menu responsive. */
+  if (!PianoEarlyMapOn()) return DefaultTarget;
   if (!CanDraw(Fdt)) return DefaultTarget;
   uint64_t Frequency = PianoEarlyFrequency();
   if (Frequency < 1000000 || Frequency > 2000000000ULL) return DefaultTarget;
@@ -200,15 +234,15 @@ unsigned PianoEarlyChoose(const void *Fdt, unsigned DefaultTarget) {
   if (HaveKeys && !PianoEarlyKeysSample(&Keys, &Stable)) HaveKeys = 0;
   Candidate = Stable;
   unsigned Selected = DefaultTarget, Seconds = 5, Shown = 5, Samples = 0;
-  int Auto = 1;
+  int Auto = 1, Blink = 1, PowerArmed = 0;
   DrawBackground();
-  DrawItemsBase();
-  DrawSelection(Selected);
+  DrawItem(0, IsSelected(Selected, 0));
+  DrawItem(1, IsSelected(Selected, 1));
   DrawHints(HaveKeys);
-  DrawCountdown(Seconds, Auto);
+  DrawStatus(Selected, Seconds, Auto);
   /* Count five seconds after the first frame has reached memory. */
   uint64_t Start = PianoEarlyCounter(), Deadline = Start + Frequency * 5;
-  uint64_t LastPoll = Start, PowerPressed = 0;
+  uint64_t LastPoll = Start, NextBlink = Start + Frequency / 2;
   /* ABL's power-on key may still be held.  Initial held keys never select or
    * confirm.  Require fresh debounced edges after the initial snapshot. */
   for (;;) {
@@ -216,41 +250,79 @@ unsigned PianoEarlyChoose(const void *Fdt, unsigned DefaultTarget) {
     if (Auto && NowTicks >= Deadline) break;
     if (Auto) {
       Seconds = (unsigned)((Deadline - NowTicks + Frequency - 1) / Frequency);
-      if (Seconds != Shown) { Shown = Seconds; DrawCountdown(Seconds, Auto); }
+      if (Seconds != Shown) { Shown = Seconds; DrawStatus(Selected, Seconds, Auto); }
+    } else if (!PowerArmed && NowTicks >= NextBlink) {
+      /* Heartbeat: the page is static after a choice, so show that the
+       * picker is still alive while it waits for Power. */
+      NextBlink = NowTicks + Frequency / 2;
+      Blink ^= 1;
+      DrawBlink(Blink);
     }
     if (HaveKeys && NowTicks - LastPoll >= Frequency / 50) {
       LastPoll = NowTicks;
       if (!PianoEarlyKeysSample(&Keys, &Now)) {
         HaveKeys = 0;
         DrawHints(0);
-        if (!Auto) { Auto = 1; Shown = Seconds = 5; Deadline = NowTicks + Frequency * 5; }
-        DrawCountdown(Seconds, Auto);
+        if (!Auto) { Auto = 1; Shown = Seconds = 5; Deadline = NowTicks + Frequency * 5; Blink = 1; }
+        DrawStatus(Selected, Seconds, Auto);
+        /* With no key input we cannot see the release; do not wait forever. */
+        if (PowerArmed) break;
         continue;
       }
       if (Now != Candidate) { Candidate = Now; Samples = 1; continue; }
       if (Samples < 2) ++Samples;
       if (Samples < 2 || Stable == Now) continue;
-      uint8_t Pressed = Now & ~Stable, Released = Stable & ~Now;
+      uint8_t Pressed = Now & ~Stable;
       /* Chords remain reserved for the OEM paths. */
       if (!(Now & PIANO_EARLY_KEY_POWER) &&
           (Now & (PIANO_EARLY_KEY_UP | PIANO_EARLY_KEY_DOWN)) !=
               (PIANO_EARLY_KEY_UP | PIANO_EARLY_KEY_DOWN)) {
         if (Pressed & (PIANO_EARLY_KEY_UP | PIANO_EARLY_KEY_DOWN)) {
+          unsigned Old = Selected;
           if (Pressed & PIANO_EARLY_KEY_UP) Selected = PIANO_SELECT_NORMAL;
           if (Pressed & PIANO_EARLY_KEY_DOWN) Selected = PIANO_SELECT_RECOVERY;
           /* A deliberate choice cancels the automatic start; only Power
            * confirms from here on. */
-          if (Auto) { Auto = 0; DrawCountdown(0, 0); }
-          DrawSelection(Selected);
+          if (Auto) { Auto = 0; Blink = 1; }
+          if (Selected != Old) {
+            DrawItem(0, IsSelected(Selected, 0));
+            DrawItem(1, IsSelected(Selected, 1));
+          }
+          DrawStatus(Selected, 0, 0);
+          NextBlink = NowTicks + Frequency / 2;
         }
       }
-      if (Pressed & PIANO_EARLY_KEY_POWER) PowerPressed = NowTicks;
-      if ((Released & PIANO_EARLY_KEY_POWER) && PowerPressed &&
-          NowTicks - PowerPressed < Frequency &&
-          !(Now & (PIANO_EARLY_KEY_UP | PIANO_EARLY_KEY_DOWN))) break;
+      /* Confirm on the press edge so the screen changes immediately, but
+       * jump only after every key is released: a Power key still down lets
+       * the PMIC treat the boot as a long-press power-off and the bootloader
+       * shows its charging battery animation. */
+      if (Pressed & PIANO_EARLY_KEY_POWER) {
+        Auto = 0;
+        PowerArmed = 1;
+        DrawArmed(Selected);
+      } else if (PowerArmed &&
+                 !(Now & (PIANO_EARLY_KEY_POWER |
+                          PIANO_EARLY_KEY_UP | PIANO_EARLY_KEY_DOWN))) {
+        break;
+      }
       Stable = Now;
     }
     __asm__ volatile("yield");
+  }
+  /* A held Power key at this point is dangerous: the PMIC reports a long
+   * press as a power-off/reset and the bootloader then sits on the charging
+   * battery animation.  Wait (bounded) for every key to be released and
+   * tell the user why the screen is not moving on yet. */
+  if (HaveKeys) {
+    uint8_t Held = 0;
+    if (PianoEarlyKeysSample(&Keys, &Held) && Held) {
+      DrawArmed(Selected);
+      uint64_t WaitStart = PianoEarlyCounter();
+      while (PianoEarlyCounter() - WaitStart < Frequency * 3) {
+        if (!PianoEarlyKeysSample(&Keys, &Held) || !Held) break;
+        __asm__ volatile("yield");
+      }
+    }
   }
   DrawFinal(Selected);
   return Selected;

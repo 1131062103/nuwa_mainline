@@ -33,5 +33,8 @@ int PianoBootSelectKeysFromFdt(const void *Fdt, size_t Available);
 int PianoEarlyKeysAllowed(const void *Fdt);
 void PianoEarlyDrawSplash(const void *Fdt);
 unsigned PianoEarlyChoose(const void *Fdt, unsigned DefaultTarget);
+int PianoEarlyMapOn(void);
+void PianoEarlyDiscardCache(void *Start, unsigned long Bytes);
+void PianoBootSelectUnmap(void);
 void PianoBootSelectCleanPoC(void *Start, uint64_t Bytes);
 #endif
