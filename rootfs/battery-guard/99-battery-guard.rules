@@ -1,0 +1,5 @@
+# 充电器插拔/供电变化时立即重新判定（不必等一分钟定时器）
+ACTION=="change", SUBSYSTEM=="power_supply", KERNEL=="qcom-battmgr-usb", RUN+="/usr/bin/systemctl --no-block start battery-guard.service"
+
+# qcom_battmgr 模块 probe 后 input_suspend 节点出现时立即判定
+ACTION=="add", SUBSYSTEM=="auxiliary", KERNEL=="pmic_glink.power-supply*", RUN+="/usr/bin/systemctl --no-block start battery-guard.service"
