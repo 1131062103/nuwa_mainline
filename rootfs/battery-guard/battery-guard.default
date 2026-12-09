@@ -1,0 +1,12 @@
+# battery-guard 出厂配置模板
+# 活动配置是 battery-guard.conf（/etc/default/battery-guard -> 它）。
+# install 只在活动配置缺失时用本文件恢复，平时改阈值请编辑活动配置。
+#
+# 电量到 UPPER 就暂停充电输入，降到 LOWER 再恢复充电。
+# 两次检查之间（LOWER..UPPER）保持当前状态，形成迟滞，避免边界抖动。
+
+UPPER=80        # 充到该电量(%)就暂停输入
+LOWER=75        # 降到该电量(%)恢复充电
+TEMP_MAX=45     # 电池温度上限(°C)，达到就暂停输入
+TEMP_RESUME=42  # 温度降回该值(°C)以下才解除
+FAILSAFE=25     # 硬保底：低于该电量(%)无条件充电

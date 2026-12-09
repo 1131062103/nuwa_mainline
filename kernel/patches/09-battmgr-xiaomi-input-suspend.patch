@@ -1,0 +1,343 @@
+From: nuwa-mainline
+Subject: [PATCH] power: supply: qcom_battmgr: Xiaomi XM props + input_suspend
+
+Fix the Xiaomi shifted battery property ids (both directions), make the
+charge-control setters return real QMI errors, and add BC_XM_GET/SET
+(0x50/0x51) plus a debugfs input_suspend control (XM prop 42) used by
+the battery-guard service.
+
+--- a/drivers/power/supply/qcom_battmgr.c
++++ b/drivers/power/supply/qcom_battmgr.c
+@@ -5,7 +5,13 @@
+  * Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+  */
+ #include <linux/auxiliary_bus.h>
++#include <linux/debugfs.h>
+ #include <linux/devm-helpers.h>
++#include <linux/fs.h>
++#include <linux/kstrtox.h>
++#include <linux/limits.h>
++#include <linux/sprintf.h>
++#include <linux/uaccess.h>
+ #include <linux/module.h>
+ #include <linux/mutex.h>
+ #include <linux/nvmem-consumer.h>
+@@ -100,6 +106,12 @@
+ #define WLS_BOOST_EN			6
+ 
+ #define BATTMGR_CHG_CTRL_LIMIT_EN	0x48
++/* Xiaomi-specific property get/set (BC_XM_GET / BC_XM_SET) */
++#define BATTMGR_XM_PROPERTY_GET		0x50
++#define BATTMGR_XM_PROPERTY_SET		0x51
++/* XM property ids used by this ADSP firmware (matches fuxi's diag table) */
++#define XM_PROP_INPUT_SUSPEND		42
++#define XM_PROP_SMART_CHG		112	/* read-only/ACK-only on this firmware */
+ #define CHARGE_CTRL_START_THR_MIN	50
+ #define CHARGE_CTRL_START_THR_MAX	95
+ #define CHARGE_CTRL_END_THR_MIN		55
+@@ -314,6 +326,8 @@
+ 	struct pmic_glink_client *client;
+ 
+ 	enum qcom_battmgr_variant variant;
++	/* Xiaomi firmware inserts BATT_CONSTANT_CURRENT after BATT_CHG_CTRL_LIM_MAX */
++	bool shifted_props;
+ 
+ 	struct power_supply *ac_psy;
+ 	struct power_supply *bat_psy;
+@@ -335,6 +349,12 @@
+ 
+ 	struct work_struct enable_work;
+ 
++	/* Xiaomi BC_XM_GET debug interface */
++	bool xm_get_pending;
++	u32 xm_get_prop;
++	u32 xm_get_value;
++	u32 xm_get_result;
++
+ 	/*
+ 	 * @lock is used to prevent concurrent power supply requests to the
+ 	 * firmware, as it then stops responding.
+@@ -453,6 +473,28 @@
+ 	[POWER_SUPPLY_PROP_CHARGE_CONTROL_END_THRESHOLD] = BATT_CHG_CTRL_END_THR,
+ };
+ 
++/*
++ * Xiaomi's SM8550 ADSP firmware inserts BATT_CONSTANT_CURRENT after
++ * BATT_CHG_CTRL_LIM_MAX, so every battery property from BATT_TEMP on is one
++ * higher than in the reference firmware.  The shift has to be applied to
++ * outgoing requests as well: without it END(26) actually reads firmware
++ * START(26) and charge_control_end_threshold never leaves the driver cache.
++ */
++static unsigned int qcom_battmgr_prop_to_fw(struct qcom_battmgr *battmgr,
++					    unsigned int prop)
++{
++	return battmgr->shifted_props && prop >= BATT_TEMP ? prop + 1 : prop;
++}
++
++static unsigned int qcom_battmgr_prop_from_fw(struct qcom_battmgr *battmgr,
++					      unsigned int prop)
++{
++	if (!battmgr->shifted_props || prop < BATT_TEMP)
++		return prop;
++	/* BATT_TEMP's slot is the constant current property, which is not used */
++	return prop == BATT_TEMP ? UINT_MAX : prop - 1;
++}
++
+ static int qcom_battmgr_bat_sm8350_update(struct qcom_battmgr *battmgr,
+ 					  enum power_supply_property psp)
+ {
+@@ -462,7 +504,7 @@
+ 	if (psp >= ARRAY_SIZE(sm8350_bat_prop_map))
+ 		return -EINVAL;
+ 
+-	prop = sm8350_bat_prop_map[psp];
++	prop = qcom_battmgr_prop_to_fw(battmgr, sm8350_bat_prop_map[psp]);
+ 
+ 	mutex_lock(&battmgr->lock);
+ 	ret = qcom_battmgr_request_property(battmgr, BATTMGR_BAT_PROPERTY_GET, prop, 0);
+@@ -677,6 +719,54 @@
+ 	return qcom_battmgr_request(battmgr, &request, sizeof(request));
+ }
+ 
++/*
++ * Xiaomi-specific property set (BC_XM_SET, 0x51).  Used for the SMART_CHG
++ * control (property 99) that actually enables the 80% charge limit, and for
++ * INPUT_SUSPEND (property 38).
++ */
++static int qcom_battmgr_xm_set_property(struct qcom_battmgr *battmgr,
++					u32 property, u32 value)
++{
++	int ret;
++
++	mutex_lock(&battmgr->lock);
++	if (!battmgr->service_up)
++		ret = -EAGAIN;
++	else
++		ret = qcom_battmgr_request_property(battmgr,
++						    BATTMGR_XM_PROPERTY_SET,
++						    property, value);
++	mutex_unlock(&battmgr->lock);
++
++	return ret;
++}
++
++static int qcom_battmgr_xm_get_property(struct qcom_battmgr *battmgr,
++					u32 property, u32 *value, u32 *result)
++{
++	int ret;
++
++	mutex_lock(&battmgr->lock);
++	if (!battmgr->service_up) {
++		ret = -EAGAIN;
++		goto out;
++	}
++
++	battmgr->xm_get_prop = property;
++	battmgr->xm_get_value = 0;
++	battmgr->xm_get_result = 0;
++	WRITE_ONCE(battmgr->xm_get_pending, true);
++	ret = qcom_battmgr_request_property(battmgr, BATTMGR_XM_PROPERTY_GET,
++					    property, 0);
++	WRITE_ONCE(battmgr->xm_get_pending, false);
++	*value = battmgr->xm_get_value;
++	*result = battmgr->xm_get_result;
++out:
++	mutex_unlock(&battmgr->lock);
++
++	return ret;
++}
++
+ static int qcom_battmgr_set_charge_start_threshold(struct qcom_battmgr *battmgr, int start_soc)
+ {
+ 	u32 target_soc, delta_soc;
+@@ -707,7 +797,7 @@
+ 		battmgr->info.charge_ctrl_end = target_soc;
+ 	}
+ 
+-	return 0;
++	return ret;
+ }
+ 
+ static int qcom_battmgr_set_charge_end_threshold(struct qcom_battmgr *battmgr, int end_soc)
+@@ -728,7 +818,7 @@
+ 		battmgr->info.charge_ctrl_end = end_soc;
+ 	}
+ 
+-	return 0;
++	return ret;
+ }
+ 
+ static int qcom_battmgr_charge_control_thresholds_init(struct qcom_battmgr *battmgr)
+@@ -1377,6 +1467,31 @@
+ 	size_t payload_len = len - sizeof(struct pmic_glink_hdr);
+ 	unsigned int val;
+ 
++	/*
++	 * Xiaomi BC_XM_SET replies do not always carry a full payload, and the
++	 * mainline switch has no handler for them, so ACK them here before the
++	 * generic payload length check.
++	 */
++	if (opcode == BATTMGR_XM_PROPERTY_SET) {
++		battmgr->error = 0;
++		if (payload_len >= sizeof(resp->intval) &&
++		    le32_to_cpu(resp->intval.result))
++			battmgr->error = -EREMOTEIO;
++		complete(&battmgr->ack);
++		return;
++	}
++
++	if (opcode == BATTMGR_XM_PROPERTY_GET && READ_ONCE(battmgr->xm_get_pending) &&
++	    payload_len >= sizeof(resp->intval) &&
++	    le32_to_cpu(resp->intval.property) == battmgr->xm_get_prop) {
++		battmgr->xm_get_value = le32_to_cpu(resp->intval.value);
++		battmgr->xm_get_result = le32_to_cpu(resp->intval.result);
++		WRITE_ONCE(battmgr->xm_get_pending, false);
++		battmgr->error = 0;
++		complete(&battmgr->ack);
++		return;
++	}
++
+ 	if (payload_len < sizeof(__le32)) {
+ 		dev_warn(battmgr->dev, "invalid payload length for %#x: %zd\n",
+ 			 opcode, len);
+@@ -1385,15 +1500,8 @@
+ 
+ 	switch (opcode) {
+ 	case BATTMGR_BAT_PROPERTY_GET:
+-		property = le32_to_cpu(resp->intval.property);
+-		if (battmgr->variant == XIAOMI_BATTMGR_SM8550) {
+-			/* Xiaomi added BATT_CONSTANT_CURRENT after BATT_CHG_CTRL_LIM_MAX according
+-			 * to their code, but it also seems that two properties got removed?
+-			 * Fix properties after BATT_CHG_CTRL_LIM_MAX by decreasing property by 1
+-			 */
+-			if(property > BATT_CHG_CTRL_LIM_MAX)
+-				property--;
+-		}
++		property = qcom_battmgr_prop_from_fw(battmgr,
++						     le32_to_cpu(resp->intval.property));
+ 		if (property == BATT_MODEL_NAME) {
+ 			if (payload_len != sizeof(resp->strval)) {
+ 				dev_warn(battmgr->dev,
+@@ -1628,6 +1736,95 @@
+ 	}
+ }
+ 
++static ssize_t qcom_battmgr_xm_set_write(struct file *file,
++					 const char __user *ubuf,
++					 size_t count, loff_t *ppos)
++{
++	struct qcom_battmgr *battmgr = file->private_data;
++	char buf[32];
++	u32 property, value, result;
++	int ret;
++
++	if (count == 0 || count >= sizeof(buf))
++		return -EINVAL;
++	if (copy_from_user(buf, ubuf, count))
++		return -EFAULT;
++	buf[count] = '\0';
++
++	if (sscanf(buf, "g %u", &property) == 1) {
++		ret = qcom_battmgr_xm_get_property(battmgr, property,
++						   &value, &result);
++		dev_info(battmgr->dev,
++			 "xm_get: property %u value %u result %u ret %d\n",
++			 property, value, result, ret);
++		return ret ? ret : count;
++	}
++
++	if (sscanf(buf, "%u %u", &property, &value) != 2)
++		return -EINVAL;
++
++	ret = qcom_battmgr_xm_set_property(battmgr, property, value);
++	if (ret)
++		return ret;
++
++	dev_info(battmgr->dev, "xm_set: property %u value %u\n", property, value);
++	return count;
++}
++
++static const struct file_operations qcom_battmgr_xm_set_fops = {
++	.open = simple_open,
++	.write = qcom_battmgr_xm_set_write,
++	.llseek = noop_llseek,
++};
++
++static ssize_t qcom_battmgr_input_suspend_read(struct file *file,
++					       char __user *ubuf,
++					       size_t count, loff_t *ppos)
++{
++	struct qcom_battmgr *battmgr = file->private_data;
++	u32 value, result;
++	char buf[16];
++	int n, ret;
++
++	ret = qcom_battmgr_xm_get_property(battmgr, XM_PROP_INPUT_SUSPEND,
++					   &value, &result);
++	if (ret)
++		return ret;
++
++	n = scnprintf(buf, sizeof(buf), "%u\n", value);
++	return simple_read_from_buffer(ubuf, count, ppos, buf, n);
++}
++
++static ssize_t qcom_battmgr_input_suspend_write(struct file *file,
++						const char __user *ubuf,
++						size_t count, loff_t *ppos)
++{
++	struct qcom_battmgr *battmgr = file->private_data;
++	u32 value;
++	int ret;
++
++	ret = kstrtou32_from_user(ubuf, count, 0, &value);
++	if (ret)
++		return ret;
++	if (value > 1)
++		return -EINVAL;
++
++	ret = qcom_battmgr_xm_set_property(battmgr, XM_PROP_INPUT_SUSPEND, value);
++	return ret ? ret : count;
++}
++
++static const struct file_operations qcom_battmgr_input_suspend_fops = {
++	.open = simple_open,
++	.read = qcom_battmgr_input_suspend_read,
++	.write = qcom_battmgr_input_suspend_write,
++	.llseek = noop_llseek,
++};
++
++static void qcom_battmgr_debugfs_remove(void *data)
++{
++	debugfs_remove_recursive(data);
++}
++
+ static const struct of_device_id qcom_battmgr_of_variants[] = {
+ 	{ .compatible = "qcom,glymur-pmic-glink", .data = (void *)QCOM_BATTMGR_X1E80100 },
+ 	{ .compatible = "qcom,kaanapali-pmic-glink", .data = (void *)QCOM_BATTMGR_SM8550 },
+@@ -1676,6 +1873,8 @@
+ 	else
+ 		battmgr->variant = QCOM_BATTMGR_SM8350;
+ 
++	battmgr->shifted_props = battmgr->variant == XIAOMI_BATTMGR_SM8550;
++
+ 	ret = qcom_battmgr_charge_control_thresholds_init(battmgr);
+ 	if (ret < 0)
+ 		return dev_err_probe(dev, ret,
+@@ -1744,6 +1943,17 @@
+ 
+ 	pmic_glink_client_register(battmgr->client);
+ 
++	if (battmgr->shifted_props) {
++		struct dentry *d;
++
++		d = debugfs_create_dir("qcom_battmgr", NULL);
++		debugfs_create_file("xm_set", 0200, d, battmgr,
++				    &qcom_battmgr_xm_set_fops);
++		debugfs_create_file("input_suspend", 0644, d, battmgr,
++				    &qcom_battmgr_input_suspend_fops);
++		devm_add_action_or_reset(dev, qcom_battmgr_debugfs_remove, d);
++	}
++
+ 	return 0;
+ }
+ 

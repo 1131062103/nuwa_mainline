@@ -1,0 +1,32 @@
+[Unit]
+Description=电池保护：长期插电时把电量维持在 80% 以下 (Xiaomi 13 Pro / nuwa)
+ConditionPathExists=/sys/kernel/debug/qcom_battmgr/input_suspend
+After=nuwa-adsp.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/battery-guard enforce
+TimeoutStartSec=30
+
+# 每次运行的临时状态（日志去重），重启即忘
+RuntimeDirectory=battery-guard
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+
+# 临时解除/温度锁存标记目录。故意不用 StateDirectory=：systemd 每次启动都会把
+# 属主/权限重置成 root:root 0755，那样普通用户就没法 charge/auto 了。
+ReadWritePaths=-/var/lib/battery-guard
+
+# 加固。注意：绝不能开 ProtectKernelTunables，它会把 /sys 挂成只读，
+# 就没法写 debugfs 里的 input_suspend 了。
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX
+CapabilityBoundingSet=CAP_DAC_OVERRIDE CAP_SYS_ADMIN

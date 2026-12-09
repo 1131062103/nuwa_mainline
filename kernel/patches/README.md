@@ -15,6 +15,7 @@ regenerated for review with `./build.sh patches-merge`.
 | `06-audio.patch` | `sc8280xp` 与 `soc-ops` |
 | `07-dts.patch` | `sm8550-xiaomi-nuwa-ufs.dts` 与 DTS Makefile |
 | `08-other.patch` | USB2 PHY、WCN pwrseq、`drm_mipi_dsi.h` |
+| `09-battmgr-xiaomi-input-suspend.patch` | `qcom_battmgr`：小米属性号位移双向修正、setter 返回真实错误、BC_XM_GET/SET(0x50/0x51) 与 `input_suspend` debugfs（电池保护用） |
 | `0002-nuwa-usb-gadget-name.patch` | g_ether 名称 `nuwa` / `nuwa linux`；boot-dev 跳过 |
 
 ## 修改流程

@@ -6,4 +6,5 @@
 06-audio.patch
 07-dts.patch
 08-other.patch
+09-battmgr-xiaomi-input-suspend.patch
 0002-nuwa-usb-gadget-name.patch
