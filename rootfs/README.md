@@ -12,6 +12,14 @@ sh install.sh --start  # 另外启动 boot-success / rtc / fbcon（安全项）
 `install.sh` 不会启动 `nuwa-usb-replug`（它会 cycle UDC，可能切断 SSH）。
 下面的章节是各服务的原理和手工安装命令，保留作参考。
 
+## 电池保护服务
+
+`battery-guard/` 是长期插电时的电池保护（默认在真实电量 80% 暂停充电、75% 恢复；
+桌面显示值约高 5 个点，即显示 85%/80%），
+通过内核补丁 `09-battmgr-xiaomi-input-suspend.patch` 暴露的
+`/sys/kernel/debug/qcom_battmgr/input_suspend` 控制。安装、策略和固件实测
+见 [battery-guard/README.md](battery-guard/README.md)。
+
 ## USB gadget 重连服务
 
 现象：某些启动/线材组合下，DWC3 gadget 只协商到 full-speed，UDC 状态停在 `default`，主机报：

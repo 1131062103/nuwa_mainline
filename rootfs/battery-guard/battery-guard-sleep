@@ -1,0 +1,6 @@
+#!/bin/sh
+# systemd-sleep hook: 唤醒后立即重新判定充电输入状态
+case "$1" in
+	post) exec /usr/local/bin/battery-guard enforce ;;
+esac
+exit 0

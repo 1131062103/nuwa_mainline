@@ -1,0 +1,19 @@
+[Unit]
+Description=关机前恢复充电输入，避免暂停状态残留
+DefaultDependencies=no
+ConditionPathExists=/sys/kernel/debug/qcom_battmgr/input_suspend
+Before=shutdown.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/battery-guard shutdown-clear
+RemainAfterExit=no
+TimeoutStartSec=10
+
+# 标记文件放在 /run/battery-guard；即使主服务早已停止也要确保目录存在
+RuntimeDirectory=battery-guard
+RuntimeDirectoryMode=0755
+RuntimeDirectoryPreserve=yes
+
+[Install]
+WantedBy=shutdown.target
