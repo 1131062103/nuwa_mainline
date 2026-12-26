@@ -13,7 +13,7 @@ title = "Fedora 45 (nuwa mainline 7.3.0, msm)"
 type = "linux"
 path = "/EFI/Linux/NUWA-Linux-7.3.0-sm8550.efi"
 dtb = "nuwa-ufs.dtb"
-args = "earlycon=efifb console=tty0 loglevel=6 allow_mismatched_32bit_el0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused iommu.passthrough=0 fbcon=font:TER16x32"
+args = "earlycon=efifb console=tty0 loglevel=6 allow_mismatched_32bit_el0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused iommu.passthrough=0 fbcon=font:TER16x32 pcie_aspm.policy=performance"
 
 [[entry]]
 id = "previous"
@@ -21,7 +21,7 @@ title = "Previous kernel (last deploy)"
 type = "linux"
 path = "/EFI/Linux/NUWA-Linux-previous.efi"
 dtb = "nuwa-ufs.dtb"
-args = "earlycon=efifb console=tty0 loglevel=6 allow_mismatched_32bit_el0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused iommu.passthrough=0 fbcon=font:TER16x32"
+args = "earlycon=efifb console=tty0 loglevel=6 allow_mismatched_32bit_el0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused iommu.passthrough=0 fbcon=font:TER16x32 pcie_aspm.policy=performance"
 
 [[entry]]
 id = "efifb-fallback"
@@ -29,7 +29,7 @@ title = "Fedora 45 (efifb fallback)"
 type = "linux"
 path = "/EFI/Linux/NUWA-Linux-7.3.0-sm8550.efi"
 dtb = "nuwa-ufs.dtb"
-args = "earlycon=efifb console=tty0 loglevel=6 allow_mismatched_32bit_el0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused iommu.passthrough=0 msm.modeset=0 initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init fbcon=font:TER16x32"
+args = "earlycon=efifb console=tty0 loglevel=6 allow_mismatched_32bit_el0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused iommu.passthrough=0 msm.modeset=0 initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init fbcon=font:TER16x32 pcie_aspm.policy=performance"
 
 [[entry]]
 id = "known-good"
@@ -37,7 +37,7 @@ title = "known-good efi7 (rollback)"
 type = "linux"
 path = "/EFI/Linux/NUWA-Linux-efi7-known-good.efi"
 dtb = "nuwa-ufs.dtb"
-args = "earlycon=efifb console=tty0 loglevel=6 allow_mismatched_32bit_el0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused iommu.passthrough=0 msm.modeset=0 initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init fbcon=font:TER16x32"
+args = "earlycon=efifb console=tty0 loglevel=6 allow_mismatched_32bit_el0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused iommu.passthrough=0 msm.modeset=0 initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init fbcon=font:TER16x32 pcie_aspm.policy=performance"
 
 [[entry]]
 id = "debug"
@@ -45,4 +45,4 @@ title = "Fedora 45 debug (msm/initcall/efi)"
 type = "linux"
 path = "/EFI/Linux/NUWA-Linux-7.3.0-sm8550.efi"
 dtb = "nuwa-ufs.dtb"
-args = "earlycon=efifb console=tty0 keep_bootcon ignore_loglevel loglevel=8 initcall_debug efi=debug allow_mismatched_32bit_el0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused iommu.passthrough=0 fbcon=font:TER16x32"
+args = "earlycon=efifb console=tty0 keep_bootcon ignore_loglevel loglevel=8 initcall_debug efi=debug allow_mismatched_32bit_el0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused iommu.passthrough=0 fbcon=font:TER16x32 pcie_aspm.policy=performance"

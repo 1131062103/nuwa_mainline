@@ -92,6 +92,7 @@ msm.modeset=0 initcall_blacklist=msm_drm_register,disp_cc_sm8550_driver_init
 - `iommu.passthrough=0`：UEFI 交接后 USB 能枚举的前提。
 - msm 是默认显示路径（2026-12-06 验证，Orbital 侧边栏正常）；efifb 回退项用于
   显示异常时排查。
+- `pcie_aspm.policy=performance`：ath12k/WCN7850 在该平台启用 ASPM L1/L1SS 时会产生大量可纠正 PCIe AER（Timeout / BadTLP，约 5–8 次/小时）；performance 保留 L0s、关闭 L1 系，实测 4 小时 0 错误（2026-12-26）。
 - 不要加 `initcall_debug` 到默认项；它只用于 `debug` 菜单项。
 
 ## 验证结果
