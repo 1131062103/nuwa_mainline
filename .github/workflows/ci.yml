@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main, boot-dev, uefi-dev]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -22,8 +22,8 @@ jobs:
             case "$s" in *.service) continue;; esac
             shellcheck -S error -s sh "$s"
           done
-          for s in uefi/build.sh boot/build.sh; do
-            if [ -f "$s" ]; then shellcheck -S error "$s"; fi
+          for s in uefi/build.sh boot/build.sh boot/combined/build.sh; do
+            shellcheck -S error "$s"
           done
       - name: Menu TOML
         run: python3 -c "import tomllib; tomllib.load(open('uefi/config/unixnu.toml','rb'))"
@@ -34,15 +34,15 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify published artifacts
         run: |
-          if [ -d uefi ] || [ -d boot ]; then
-            ./build.sh verify
-          else
-            echo "shared branch: no scheme artifacts to verify"
-          fi
+          ./build.sh uefi verify
+          ./build.sh boot verify
 
   patches:
-    if: github.ref_name != 'main'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        scheme: [uefi, boot]
     steps:
       - uses: actions/checkout@v4
       - name: Materialise kernel source
@@ -54,12 +54,15 @@ jobs:
         run: |
           export NUWA_LINUX_SRC="$RUNNER_TEMP/kernel"
           export NUWA_WORK="$RUNNER_TEMP/work"
-          ./build.sh sources --force
+          ./build.sh "${{ matrix.scheme }}" sources --force
 
   build:
-    if: github.ref_name != 'main'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        scheme: [uefi, boot]
     steps:
       - uses: actions/checkout@v4
       - name: Install cross toolchain
@@ -76,9 +79,10 @@ jobs:
         run: |
           export NUWA_LINUX_SRC="$RUNNER_TEMP/kernel"
           export NUWA_WORK="$RUNNER_TEMP/work"
-          ./build.sh kernel
+          ./build.sh "${{ matrix.scheme }}" kernel
       - name: Report Image
         run: |
-          scheme=uefi
-          [ -d boot ] && scheme=boot
-          sha256sum "$RUNNER_TEMP/work/$scheme-kernel/arch/arm64/boot/Image"
+          scheme="${{ matrix.scheme }}"
+          img="$RUNNER_TEMP/work/$scheme-kernel/arch/arm64/boot/Image"
+          [ -f "$img" ] || img="$RUNNER_TEMP/work/$scheme-kernel/arch/arm64/boot/Image.gz"
+          sha256sum "$img"

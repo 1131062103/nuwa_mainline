@@ -11,7 +11,7 @@
 
 `patches/series` 是应用顺序，`patches/01-arch.patch` … `08-other.patch`
 按子系统拆分（详见 `patches/README.md`），`0002-nuwa-usb-gadget-name.patch`
-是 g_ether 名称；boot-dev 跳过 0002。
+是 g_ether 名称；boot 方案跳过 0002。
 
 补丁相对固定提交 `KERNEL_COMMIT` 生成。修改 `work/linux` 后用
 `./build.sh patches-regen` 回写；不要直接把修改后的整棵内核树提交进仓库。
@@ -24,20 +24,20 @@
 
 ## 内建 DTB
 
-`boot-dev` 依赖以下四处：
+`boot/` 方案依赖以下四处：
 
 - `arch/arm64/Kconfig`：`NUWA_FORCE_BUILTIN_DTB`
 - `arch/arm64/include/asm/setup.h`：声明 `nuwa_dtb[]`
 - `arch/arm64/kernel/setup.c`：把 `__fdt_pointer` 指向内建 DTB
 - `arch/arm64/kernel/{Makefile,nuwa_dtb.S}`：用 `.incbin` 嵌入编译出的 DTB
 
-`uefi-dev` 必须关闭这个选项，否则 UniXNU 从 ESP 传入的 DTB 会被覆盖。
+`uefi/` 方案必须关闭这个选项，否则 UniXNU 从 ESP 传入的 DTB 会被覆盖。
 
 ## initramfs
 
 `initramfs/base/` 是静态 aarch64 busybox 和诊断工具，`initramfs/init-rootfs` 是共享的 switch-root 脚本，`initramfs/rescue` 是失败回退 shell。方案分支只负责选择 `/init` 并把这些文件组合进内核。
 
-busybox 来源：原工程 `boot-dev/nuwa-diag-fastboot/work/ufs/img/ir-v14`，静态链接，SHA256：
+busybox 来源：原工程 `boot/nuwa-diag-fastboot/work/ufs/img/ir-v14`，静态链接，SHA256：
 
 ```
 c2f279d1d5640a0f327890d41cad594c0f059f3fed3f96dd72fdcc4f5e18ec02

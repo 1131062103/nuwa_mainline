@@ -14,6 +14,8 @@
 
 ```
 main
+├── boot/                                          ABL 直启方案
+├── uefi/                                          Mu UEFI + UniXNU + ESP
 ├── kernel/patches/0001-nuwa-kernel-support.patch   主线 DTB、面板、USB/PHY、诊断钩子
 ├── kernel/initramfs/                              busybox 基础树、rootfs init、rescue
 ├── tools/                                         源码准备、内核构建、打包、GPT 校验
@@ -22,7 +24,7 @@ main
 
 内核基线固定在 `config/device.env` 的 `KERNEL_COMMIT`。构建时用 `git archive` 生成**非 git 源码树**，因此不会出现 `-g<sha>-dirty` 版本后缀；这对 Fedora 预编译模块的 vermagic 很关键。
 
-## boot-dev：ABL 直启
+## boot/：ABL 直启
 
 ```
 ABL
@@ -42,7 +44,7 @@ ABL
 - 根分区在 UFS 上，UFS 驱动可能 deferred；initramfs 必须等待 `/dev/sda33` 出现，不能假设立即就绪。
 - 显示和 USB 的可用组合由 `sm8550-xiaomi-nuwa-ufs.dts` 与内核补丁共同决定，不再维护十几份诊断 DTS。
 
-## uefi-dev：Mu UEFI + UniXNU + ESP
+## uefi/：Mu UEFI + UniXNU + ESP
 
 ```
 ABL
@@ -96,7 +98,7 @@ compatible               xiaomi,nuwaqcom,sm8550
 
 ## 方案边界
 
-| 项 | boot-dev | uefi-dev |
+| 项 | boot/ | uefi/ |
 | --- | --- | --- |
 | `boot_b` 内容 | Linux boot.img | Mu UEFI 固件 |
 | 内核位置 | boot.img | ESP |
@@ -105,4 +107,4 @@ compatible               xiaomi,nuwaqcom,sm8550
 | 回 Android | `fastboot --set-active=a` | 同左；UEFI 不写槽位时可重启回 B |
 | 主要风险 | 槽位重试计数 | ESP 写入一致性、UEFI 固件版本 |
 
-两个方案共用同一套内核补丁和 initramfs 基础树，差异只在配置、DTB 打包方式和启动链。
+两个方案目录都在 `main`，共用同一套内核补丁和 initramfs 基础树，差异只在配置、DTB 打包方式、启动链和 `./build.sh` 的 scheme 参数。

@@ -13,7 +13,7 @@ set -euo pipefail
 . "$(dirname -- "$0")/lib.sh"
 
 SCHEME=$(scheme_name)
-[ "$SCHEME" != shared ] || die "run on boot-dev or uefi-dev"
+[ "$SCHEME" != shared ] || die "no scheme directory found (expected uefi/ or boot/)"
 TREE="$WORK_DIR/linux"
 [ -d "$TREE" ] || die "kernel tree not found: $TREE (run ./build.sh sources)"
 [ -f "$WORK_DIR/linux.stamp" ] || warn "no source stamp; tree may not match the series"

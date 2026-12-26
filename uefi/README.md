@@ -1,4 +1,4 @@
-# uefi-dev
+# uefi/（Mu UEFI + UniXNU + ESP）
 
 Mu UEFI → UniXNU → ESP 上的 EFI-stub 内核 → Fedora 45。已验证可用。
 
@@ -29,7 +29,6 @@ ABL
 ## 构建
 
 ```sh
-git switch uefi-dev
 ./build.sh doctor
 ./build.sh all
 ./build.sh esp

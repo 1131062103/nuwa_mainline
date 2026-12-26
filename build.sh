@@ -7,7 +7,7 @@ ROOT=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 
 usage() {
 	cat <<EOF
-Usage: ./build.sh <command> [args]
+Usage: ./build.sh [boot|uefi] <command> [args]
 
 Shared:
   doctor              check host tools, source pin and artifacts
@@ -19,22 +19,28 @@ Shared:
   clean               remove work/ and out/
   gpt <dump>          validate a raw GPT dump against tools/partition/layout.json
 
-Scheme branches:
+Scheme commands (default scheme: uefi):
   all                 build kernel, DTB, initramfs and boot image / EFI
   kernel              kernel and DTB only
   image               package the already-built kernel
-  esp                 uefi-dev: build a FAT32 ESP image
+  esp                 uefi: build a FAT32 ESP image
   verify              verify artifacts and headers
   release             verify out/ and copy the result to the branch artifacts/
-  flash               boot-dev: write boot.img to boot_b (explicit confirmation)
-  deploy              uefi-dev: copy EFI files to a running Linux ESP over SSH
+  flash               boot: write boot.img to boot_b; uefi: write Mu to boot_b
+  deploy              uefi: copy EFI files to a running Linux ESP over SSH
+  rootfs              uefi: install rootfs helpers on the device
   boot                fastboot boot without writing a partition
 
-Run on main to see the shared commands; scheme commands require switching to
-boot-dev or uefi-dev.
+Schemes live side by side on main: boot/ = ABL direct boot.img,
+uefi/ = Mu UEFI + UniXNU + ESP.  Prefix a command with 'boot' or 'uefi' to
+select the scheme, e.g. './build.sh boot kernel' or './build.sh uefi deploy'.
 EOF
 }
-
+if [ $# -ge 2 ]; then
+	case "$1" in
+		boot|uefi) export NUWA_SCHEME=$1; shift ;;
+	esac
+fi
 cmd=${1:-help}
 if [ $# -gt 0 ]; then shift; fi
 
@@ -44,14 +50,14 @@ case "$cmd" in
 	sources)
 		s=$(scheme_name)
 		if [ "$s" = shared ]; then
-			die "sources needs a scheme branch (boot-dev or uefi-dev)"
+			die "sources needs a scheme (boot or uefi)"
 		fi
 		exec "$ROOT/tools/prepare-kernel.sh" "$s" "$@"
 		;;
 	source-path)
 		s=$(scheme_name)
 		if [ "$s" = shared ]; then
-			die "source-path needs a scheme branch (boot-dev or uefi-dev)"
+			die "source-path needs a scheme (boot or uefi)"
 		fi
 		"$ROOT/tools/prepare-kernel.sh" "$s" >/dev/null
 		printf '%s\n' "$WORK_DIR/linux"
@@ -59,7 +65,7 @@ case "$cmd" in
 	source-archive)
 		s=$(scheme_name)
 		if [ "$s" = shared ]; then
-			die "source-archive needs a scheme branch (boot-dev or uefi-dev)"
+			die "source-archive needs a scheme (boot or uefi)"
 		fi
 		exec "$ROOT/tools/export-source.sh" "$@"
 		;;
@@ -76,7 +82,7 @@ case "$cmd" in
 		s=$(scheme_name)
 		if [ "$s" = shared ]; then
 			usage
-			die "unknown or scheme-only command on main: $cmd"
+			die "unknown command for scheme $s: $cmd"
 		fi
 		[ -x "$ROOT/$s/build.sh" ] || die "scheme script missing: $s/build.sh"
 		exec "$ROOT/$s/build.sh" "$cmd" "$@"

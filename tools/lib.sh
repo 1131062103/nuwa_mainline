@@ -21,12 +21,17 @@ need() {
 	done
 }
 
+# Scheme selection.  Both boot/ and uefi/ live on main; NUWA_SCHEME picks one
+# (default: uefi).  The top-level build.sh sets it from a leading scheme arg.
 scheme_name() {
-	if [ -d "$PROJECT_ROOT/boot" ] && [ -d "$PROJECT_ROOT/uefi" ]; then
-		die "both boot/ and uefi/ exist; run on a scheme branch"
+	local s=${NUWA_SCHEME:-}
+	if [ -n "$s" ]; then
+		[ -d "$PROJECT_ROOT/$s" ] || die "unknown scheme: $s (expected boot or uefi)"
+		printf '%s\n' "$s"
+		return 0
 	fi
-	if [ -d "$PROJECT_ROOT/boot" ]; then echo boot
-	elif [ -d "$PROJECT_ROOT/uefi" ]; then echo uefi
+	if [ -d "$PROJECT_ROOT/uefi" ]; then echo uefi
+	elif [ -d "$PROJECT_ROOT/boot" ]; then echo boot
 	else echo shared
 	fi
 }
@@ -34,7 +39,7 @@ scheme_name() {
 scheme_dir() {
 	local s
 	s=$(scheme_name)
-	[ "$s" != shared ] || die "no scheme on this branch; switch to boot-dev or uefi-dev"
+	[ "$s" != shared ] || die "no scheme directory found (expected uefi/ or boot/)"
 	echo "$PROJECT_ROOT/$s"
 }
 
@@ -147,5 +152,6 @@ prepare_kernel_tree() {
 require_scheme() {
 	local want=$1 got
 	got=$(scheme_name)
-	[ "$got" = "$want" ] || die "this command requires branch $want-dev (current scheme: $got)"
+	[ "$got" = "$want" ] || \
+		die "this command requires scheme $want (current: $got); use './build.sh $want <cmd>'"
 }

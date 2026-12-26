@@ -6,7 +6,7 @@ set -euo pipefail
 . "$(dirname -- "$0")/lib.sh"
 
 SCHEME=$(scheme_name)
-[ "$SCHEME" != shared ] || die "run on boot-dev or uefi-dev"
+[ "$SCHEME" != shared ] || die "no scheme directory found (expected uefi/ or boot/)"
 
 need tar zstd sha256sum
 prepare_kernel_tree "$SCHEME" 0

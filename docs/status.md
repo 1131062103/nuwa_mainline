@@ -9,14 +9,14 @@
 - ESP 为 4 KiB 扇区 FAT32，UniXNU 能读取菜单和内核。
 - `boot_b` 直启 Fedora 已连续验证多次；B 槽重试计数可用 fastboot 重置。
 
-### boot-dev
+### boot/（ABL 直启）
 
 - header v4 的 `Image.gz` 能被 MIUI 14 的 ABL 启动。
 - 内建主线 DTB；UFS、ext4、USB NCM、telnet/HTTP、SSH 可用。
 - 原生 DRM 面板、触控、GPU/Orbital 有阶段性成果；冷启动和长期稳定性仍需验证。
 - Wi-Fi 是 WCN7850 / ath12k（不是 ath11k），5 GHz、WPA、DHCP、固定 MAC 已验证。
 
-### uefi-dev
+### uefi/（Mu UEFI + ESP）
 
 - 完整链路已验证：ABL → Mu UEFI → UniXNU → ESP 内核 → Fedora 45。
 - 项目构建产物 `170d1506…` 已上机验证（2026-12-06 20:40），启动约 60 s 到 SSH；
@@ -92,10 +92,10 @@ fastboot getvar partition-size:linux
 fastboot getvar partition-size:boot_b
 ```
 
-### boot-dev 检查
+### boot/ 检查
 
 ```sh
-./build.sh verify
+./build.sh boot verify
 fastboot boot out/boot/nuwa-boot-*.img     # 只内存启动
 # 看到内核日志并进入 Fedora 后，再决定是否 flash boot_b
 ```
@@ -106,7 +106,7 @@ fastboot boot out/boot/nuwa-boot-*.img     # 只内存启动
 - `ssh root@192.168.42.1` 可登录，`uname -r` 为 `7.3.0-sm8550`。
 - `systemctl --failed` 为空，`ip addr show usb0` 为 192.168.42.1。
 
-### uefi-dev 检查
+### uefi/ 检查
 
 ```sh
 fastboot boot uefi/firmware/Mu-nuwa-*.img
@@ -121,7 +121,7 @@ fastboot boot uefi/firmware/Mu-nuwa-*.img
 
 ## 实机证据（归档）
 
-- UEFI Fedora 快照：原工程 `uefi-dev/artifacts/uefi-fedora-20261206/`。
+- UEFI Fedora 快照：原工程 `uefi/artifacts/uefi-fedora-20261206/`。
 - 面板/GPU/Wi-Fi/USB 调试记录：原工程 `boot方案归档/`。
 - 分区改造和 B 槽验证：原工程 `分区改造/`。
 

@@ -52,21 +52,21 @@ export NUWA_LINUX_SRC=/path/to/nuwa-mainline
 ./build.sh clean           # 删除 work/ 和 out/，不动 artifacts/
 ```
 
-方案分支各自提供：
+所有方案共用同一个 `main`，用 scheme 参数选择（默认 `uefi`）：
 
 ```sh
-./build.sh all             # 内核 + DTB + initramfs + 启动镜像
+./build.sh all             # uefi 方案：内核 + DTB + initramfs + EFI
 ./build.sh kernel          # 只构建内核/DTB
 ./build.sh image           # 只打包
 ./build.sh verify          # 校验构建产物
-./build.sh release         # 校验 out/ 并复制到分支 artifacts/
+./build.sh release         # 校验 out/ 并复制到 uefi/artifacts/
+./build.sh boot all        # boot 方案：内核 + DTB + initramfs + boot.img
 ```
 
-## boot-dev
+## boot/（ABL 直启）
 
 ```sh
-git switch boot-dev
-./build.sh all
+./build.sh boot all
 ls -l out/boot/
 ```
 
@@ -79,10 +79,9 @@ ls -l out/boot/
 
 关键点：DTB 是编进内核的；boot.img 的 ramdisk 为空。ABL 传进来的厂商 FDT 会被内核忽略。
 
-## uefi-dev
+## uefi/（Mu UEFI + ESP）
 
 ```sh
-git switch uefi-dev
 ./build.sh all
 ./build.sh esp
 ```
@@ -106,7 +105,7 @@ git switch uefi-dev
 - initramfs 文件 mtime 归零、权限归一
 - 同一源码提交、同一补丁序列、同一 kconfig、同一工具链
 
-镜像的 SHA256 记录在每个分支的 `artifacts/SHA256SUMS`。复现检查：
+镜像的 SHA256 记录在各方案目录的 `artifacts/SHA256SUMS`。复现检查：
 
 ```sh
 ./build.sh all

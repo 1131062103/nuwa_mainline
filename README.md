@@ -12,32 +12,31 @@ GPT (4 KiB sectors)
 └──────────────┴───────────────────────────┴──────────┘
 ```
 
-## 两个方案，两个分支
+## 两个方案，同一个 `main`
 
-| 分支 | 方案 | 启动链 | 产物 |
+| 目录 | 方案 | 启动链 | 产物 |
 | --- | --- | --- | --- |
-| `boot-dev` | ABL 直启 | ABL → `boot_b` 中的 Android boot.img（header v4）→ 内建主线 DTB → initramfs → `switch_root` | 约 17 MB 的 boot.img |
-| `uefi-dev` | UEFI 启动 | ABL → `boot_b` 中的 Mu UEFI（默认）→ UniXNU → ESP 上的 EFI-stub 内核 → `switch_root` | `Mu-*.img` + `NUWA-Linux-*.efi` + DTB + ESP |
+| `boot/` | ABL 直启 | ABL → `boot_b` 中的 Android boot.img（header v4）→ 内建主线 DTB → initramfs → `switch_root` | 约 17 MB 的 boot.img |
+| `uefi/` | UEFI 启动 | ABL → `boot_b` 中的 Mu UEFI（默认）→ UniXNU → ESP 上的 EFI-stub 内核 → `switch_root` | `Mu-*.img` + `NUWA-Linux-*.efi` + DTB + ESP |
 
-`main` 只保存共享工程：内核补丁、initramfs 基础树、分区工具、构建入口和文档。具体方案位于对应分支：
+两个方案目录并存于 `main`，共享内核补丁、initramfs 基础树、分区工具和文档。用 `./build.sh` 前面的 scheme 参数选择方案（默认 `uefi`）：
 
 ```sh
-git switch boot-dev     # ABL 直启方案
-git switch uefi-dev     # UEFI + ESP 方案
-git switch main         # 共享基线和索引
+./build.sh boot <cmd>   # ABL 直启方案
+./build.sh uefi <cmd>   # UEFI + ESP 方案
 ```
 
 ## 快速开始
 
 ```sh
-# 在主分支或任一方案分支查看环境
+# 查看环境（默认 uefi）
 ./build.sh doctor
 
-# boot-dev
-./build.sh all
-./build.sh flash            # 明确确认后写入 boot_b
+# ABL 直启（boot/）
+./build.sh boot all
+./build.sh boot flash       # 明确确认后写入 boot_b
 
-# uefi-dev
+# UEFI + ESP（uefi/，默认 scheme，可省略 uefi）
 ./build.sh all
 ./build.sh esp              # 生成可写入/挂载的 ESP 镜像
 ./build.sh deploy           # 运行中的 Fedora 上通过 SSH 原子更新 ESP
@@ -50,8 +49,8 @@ tools/verify-live.sh        # 部署后检查运行状态
 
 ## 已验证状态
 
-- `boot-dev`：Android boot header v4；内建主线 DTB；UFS/rootfs、USB NCM、显示、Wi-Fi 已在 Fedora 45 环境验证。
-- `uefi-dev`：Mu UEFI → UniXNU → ESP 内核 → Fedora 45 全链路已验证；
+- `boot/`：Android boot header v4；内建主线 DTB；UFS/rootfs、USB NCM、显示、Wi-Fi 已在 Fedora 45 环境验证。
+- `uefi/`：Mu UEFI → UniXNU → ESP 内核 → Fedora 45 全链路已验证；
   2026-12-06 起 Mu 安装在 `boot_b`，UEFI 是默认启动路径；systemd、67 个模块、
   Wi-Fi、USB 网络和 SSH 正常。
 - UEFI 显示默认走 msm DRM（2026-12-06 验证），`efifb-fallback` 保留旧参数；
@@ -64,15 +63,15 @@ tools/verify-live.sh        # 部署后检查运行状态
 
 | 文档 | 内容 |
 | --- | --- |
-| [docs/reproduce.md](docs/reproduce.md) | 复现入口：分支、命令、外部输入和已验证哈希 |
-| [docs/architecture.md](docs/architecture.md) | 启动链、分支关系和关键设计 |
+| [docs/reproduce.md](docs/reproduce.md) | 复现入口：方案、命令、外部输入和已验证哈希 |
+| [docs/architecture.md](docs/architecture.md) | 启动链、方案关系和关键设计 |
 | [docs/partitions.md](docs/partitions.md) | GPT 布局、校验、ESP 处理与安全边界 |
 | [docs/build.md](docs/build.md) | 依赖、源码准备、内核/DTB/镜像构建、复现 |
 | [docs/recovery.md](docs/recovery.md) | 回到 Android、槽位重试、UEFI/ABL 故障恢复 |
 | [docs/rootfs.md](docs/rootfs.md) | Fedora rootfs、fstab、网络和模块 |
 | [docs/verification.md](docs/verification.md) | 本次构建验证、镜像哈希、重复打包结果 |
 | [docs/status.md](docs/status.md) | 当前可用能力、已知限制、验证记录 |
-| [docs/branches.md](docs/branches.md) | 共享改动、分支合并、CI 和产物规则 |
+| [docs/branches.md](docs/branches.md) | 单主干开发、scheme 选择和 CI 规则 |
 | [docs/firmware-build.md](docs/firmware-build.md) | Mu 固件可复现构建与 manifest |
 | [docs/modules.md](docs/modules.md) | 模块 ABI 与重编流程 |
 | [docs/upstreaming.md](docs/upstreaming.md) | 本地补丁的上游拆分计划 |
@@ -89,4 +88,4 @@ tools/verify-live.sh        # 部署后检查运行状态
 
 ## 来源与归属
 
-内核基线是 [`alfaonyt/nuwa-mainline`](https://github.com/alfaonyt/nuwa-mainline) 的 7.3 分支，固定提交写在 [config/device.env](config/device.env)。UEFI 固件来自 `uefi-nuwa`，启动菜单来自 `UniXNU-nuwa`。本地补丁、initramfs 和脚本在各自分支中维护；不要把上游源码整树复制进仓库，原因和源码导出方法见 [docs/source.md](docs/source.md)。
+内核基线是 [`alfaonyt/nuwa-mainline`](https://github.com/alfaonyt/nuwa-mainline) 的 7.3 分支，固定提交写在 [config/device.env](config/device.env)。UEFI 固件来自 `uefi-nuwa`，启动菜单来自 `UniXNU-nuwa`。本地补丁、initramfs 和脚本在各自方案目录中维护；不要把上游源码整树复制进仓库，原因和源码导出方法见 [docs/source.md](docs/source.md)。

@@ -1,6 +1,6 @@
-# uefi-dev kernel patches
+# uefi kernel patches
 
-Applied after `kernel/patches/`, only on the uefi-dev scheme.
+Applied after `kernel/patches/`, only for the uefi scheme.
 
 | Patch | Purpose |
 | --- | --- |

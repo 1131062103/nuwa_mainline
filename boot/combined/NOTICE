@@ -1,0 +1,27 @@
+# 合体 BOOT 第三方来源与许可
+
+`selector/` 中的以下文件来自 Project-SunUEFI（https://github.com/Project-SunUEFI），
+保留原始 SPDX 头和版权声明，许可为 BSD-2-Clause-Patent：
+
+- Entry.S
+- BootSelect.c, BootSelect.h
+- BootRequest.c, BootRequest.h
+- EarlyTrace.h
+- BootSelect.ld
+- EarlySplash.c（5x7 字形来自 ProductSplashAssets.h）
+- EarlyMmio.S
+
+`selector/EarlyKeys.c` 和 `selector/EarlyKeys.h` 来自 Project-SunUEFI，
+许可为 GPL-2.0-only；其 SPMI 读取逻辑源自 Linux `spmi-pmic-arb`。
+
+由于 `EarlyKeys.c` 与上述 BSD 文件链接进同一个 selector 二进制，构建出的
+selector 二进制按 **GPL-2.0-only** 分发。仓库同时保留完整源码和 SPDX 头。
+
+以下内容不在本仓库中，构建时由用户提供或从外部项目获取：
+
+- 原厂 Android `boot.img` / `boot_a` 分区镜像及内核（Xiaomi 版权）；
+- `BootShim.bin` 与 `SILICIUM_UEFI.fd`（uefi-nuwa / Mu-Silicium，BSD 类许可，
+  以各自上游声明为准）；
+- UniXNU 及其产物（以 UniXNU 上游声明为准）。
+
+`tools/repack.py` 和 `build.sh` 是 nuwa mainline 项目的构建工具。

@@ -7,7 +7,7 @@
 - 内核版本：`7.3.0-sm8550`（无 `+` / `-dirty`）
 - 构建时间戳、用户、主机和 build version 固定，initramfs mtime 归零。
 
-## boot-dev
+## boot/（ABL 直启）
 
 由固定的 29 文件内核补丁重新构建：
 
@@ -25,7 +25,7 @@
 
 结论：配置与已验证的 Dec-3 ABL 镜像只在 `LOCALVERSION_AUTO` 和 initramfs 路径上不同；镜像本身可重复打包。
 
-## uefi-dev
+## uefi/（Mu UEFI + ESP）
 
 | 项 | 值 |
 | --- | --- |
@@ -55,11 +55,11 @@
 ```sh
 adb devices
 fastboot devices
-git switch boot-dev && ./build.sh verify
-CONFIRM=1 ./build.sh boot
-# 确认 rootfs 启动后，再 CONFIRM=1 ./build.sh flash
+./build.sh boot verify
+CONFIRM=1 ./build.sh boot boot
+# 确认 rootfs 启动后，再 CONFIRM=1 ./build.sh boot flash
 
-git switch uefi-dev && ./build.sh verify
+./build.sh verify
 CONFIRM=1 ./build.sh boot
 # 确认 UniXNU 菜单和 Fedora 启动后，再 ./build.sh deploy
 ```
@@ -226,7 +226,7 @@ typec/ucsi/fsa4480 dmesg lines: 3（均为 boot 时 DT 依赖环 warning）
 
 ## 2026-12-06 22:50 模块 ABI 验证
 
-`tools/build-modules.sh` 在 uefi-dev 的 msm + 组合 initramfs 配置上完整构建并暂存：
+`tools/build-modules.sh` 在 uefi 方案的 msm + 组合 initramfs 配置上完整构建并暂存：
 
 - 962 个模块（`CONFIG_MODULE_COMPRESS_ZSTD`），`out/modules-7.3.0-sm8550/` 共 58 MB；
 - `depmod -b` 成功，`modules.dep`/`modules.alias` 已生成，`build`/`source`

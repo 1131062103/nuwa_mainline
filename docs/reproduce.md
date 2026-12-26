@@ -2,16 +2,17 @@
 
 先读这一页，再按分支读对应 README。这里只列“从哪里开始、需要什么、产物和哈希是什么”，细节不重复。
 
-## 分支
+## 方案
 
-| 分支 | 方案 | 详细说明 |
+| Scheme | 方案 | 详细说明 |
 | --- | --- | --- |
-| `boot-dev` | 单 Linux ABL 直启 | [boot/README.md](../boot/README.md) |
-| `boot-dev` | 合体 BOOT（Android/UEFI 菜单，实验） | [boot/combined/README.md](../boot/combined/README.md) |
-| `uefi-dev` | Mu UEFI + UniXNU + ESP | [uefi/README.md](../uefi/README.md) |
-| `main` | 共享内核补丁、initramfs、工具、文档 | [build.md](build.md) |
+| `boot` | 单 Linux ABL 直启 | [boot/README.md](../boot/README.md) |
+| `boot` | 合体 BOOT（Android/UEFI 菜单，实验） | [boot/combined/README.md](../boot/combined/README.md) |
+| `uefi` | Mu UEFI + UniXNU + ESP | [uefi/README.md](../uefi/README.md) |
 
-共享改动先在 `main` 提交，再合并到两个方案分支；规则见 [branches.md](branches.md)。
+两个方案目录都在 `main`；共享内核补丁、initramfs、工具和文档也在 `main`。
+用 `./build.sh boot <cmd>` / `./build.sh uefi <cmd>` 选择方案（默认 `uefi`），
+规则见 [branches.md](branches.md)。
 
 ## 固定输入
 
@@ -25,9 +26,9 @@
 
 | 产物 | 分支 | 命令 | 已验证产物 |
 | --- | --- | --- | --- |
-| 单 Linux boot.img | `boot-dev` | `./build.sh all` → `./build.sh verify` | `boot/artifacts/nuwa-boot-7.3.0-sm8550.img`、`nuwa-diag-7.3.0-sm8550.img` |
-| UEFI 内核/DTB/菜单 | `uefi-dev` | `./build.sh all` → `./build.sh esp` → `./build.sh verify` | `uefi/artifacts/NUWA-Linux-7.3.0-sm8550.efi`、`nuwa-ufs.dtb`、`unixnu.toml` |
-| 合体菜单/请求页镜像 | `boot-dev` | `STOCK_BOOT=... UEFI_FD=... BOOTSHIM=... ./build.sh combined all` | `out/combined/nuwa-combined-*.img` |
+| 单 Linux boot.img | `boot` | `./build.sh boot all` → `./build.sh boot verify` | `boot/artifacts/nuwa-boot-7.3.0-sm8550.img`、`nuwa-diag-7.3.0-sm8550.img` |
+| UEFI 内核/DTB/菜单 | `uefi` | `./build.sh all` → `./build.sh esp` → `./build.sh verify` | `uefi/artifacts/NUWA-Linux-7.3.0-sm8550.efi`、`nuwa-ufs.dtb`、`unixnu.toml` |
+| 合体菜单/请求页镜像 | `boot` | `STOCK_BOOT=... UEFI_FD=... BOOTSHIM=... ./build.sh boot combined all` | `out/combined/nuwa-combined-*.img` |
 
 已验证哈希：
 
@@ -58,7 +59,7 @@
 ## 不能只靠仓库复现的部分
 
 - 原厂 Android `boot.img`/内核（Xiaomi 版权，不在仓库）。
-- Mu UEFI FD/BootShim（来自 `uefi-nuwa`；FD 哈希见上）。UEFI 方案的 Mu 固件镜像在 `uefi-dev` 的 `uefi/firmware/`。
+- Mu UEFI FD/BootShim（来自 `uefi-nuwa`；FD 哈希见上）。UEFI 方案的 Mu 固件镜像在 `uefi/firmware/`。
 - Fedora rootfs（设备上的独立安装，不在仓库）。
 - 设备分区、`persist`、`modemst*` 等私有数据。
 - 工具链的精确版本：源码/补丁/配置固定，功能可复现；逐字节一致要求相同 GCC/binutils/clang/lld 版本。

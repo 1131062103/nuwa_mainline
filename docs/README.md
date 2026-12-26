@@ -11,7 +11,7 @@
 | [rootfs.md](rootfs.md) | 安装/迁移 Fedora rootfs、fstab、网络、模块 |
 | [verification.md](verification.md) | 本次构建的哈希、重复打包和 ESP 校验结果 |
 | [status.md](status.md) | 当前已验能力、已知缺口、上机检查清单 |
-| [branches.md](branches.md) | 共享改动、分支合并、CI 和产物规则 |
+| [branches.md](branches.md) | 单主干开发、scheme 选择和 CI 规则 |
 | [firmware-build.md](firmware-build.md) | Mu 固件的固定输入、manifest、构建环境 |
 | [modules.md](modules.md) | 模块 ABI、重编和安装 |
 | [artifacts.md](artifacts.md) | 二进制产物、LFS 迁移和发布附件策略 |

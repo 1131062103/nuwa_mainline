@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# uefi-dev: EFI-stub kernel + DTB + menu for the Mu UEFI / UniXNU ESP chain.
+# uefi: EFI-stub kernel + DTB + menu for the Mu UEFI / UniXNU ESP chain.
 set -euo pipefail
 . "$(dirname -- "$0")/../tools/lib.sh"
+: "${NUWA_SCHEME:=uefi}"; export NUWA_SCHEME
 require_scheme uefi
 
 SCHEME_DIR="$PROJECT_ROOT/uefi"

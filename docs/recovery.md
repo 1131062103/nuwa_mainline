@@ -31,7 +31,7 @@ fastboot reboot
 
 这条命令把 `slot-retry-count:b` 重置为 7，不改分区内容。
 
-## boot-dev 故障
+## boot/ 故障
 
 ### 启动失败但 fastboot 可用
 
@@ -78,7 +78,7 @@ ls -l /dev/sda*
 cat /proc/cmdline
 ```
 
-## uefi-dev 故障
+## uefi/ 故障
 
 ### UEFI 启动方式
 

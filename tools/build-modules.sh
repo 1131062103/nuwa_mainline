@@ -8,7 +8,7 @@ set -euo pipefail
 . "$(dirname -- "$0")/lib.sh"
 
 SCHEME=$(scheme_name)
-[ "$SCHEME" != shared ] || die "run on boot-dev or uefi-dev"
+[ "$SCHEME" != shared ] || die "no scheme directory found (expected uefi/ or boot/)"
 
 KDIR=${NUWA_MODULE_KDIR:-"$WORK_DIR/$SCHEME-kernel"}
 DEST=${NUWA_MODULE_DEST:-"$OUT_DIR/modules-$KERNEL_RELEASE"}
